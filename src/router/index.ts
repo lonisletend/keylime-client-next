@@ -17,6 +17,11 @@ const routes = [
     path: '/panel',
     name: 'Panel',
     component: () => import('/src/components/Panel.vue')
+  },
+  {
+    path: '/example',
+    name: 'Example',
+    component: () => import('/src/components/example/Example.vue')
   }
 ];
 
