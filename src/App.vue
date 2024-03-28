@@ -5,7 +5,9 @@
 </script>
 
 <template>
-  <router-view />
+  <div class="w-full h-full bg-white">
+    <router-view />
+  </div>
 </template>
 
 <style scoped></style>

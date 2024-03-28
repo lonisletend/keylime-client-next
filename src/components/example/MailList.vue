@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { defineProps, defineModel } from 'vue'
+import { defineModel } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
 import type { Mail } from '../data/mails'
 import { ScrollArea } from '@/components/ui/scroll-area'

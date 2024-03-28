@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { Search, } from 'lucide-vue-next'
 
-import { computed, ref, withDefaults, defineProps } from 'vue'
+import { computed, ref, withDefaults } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import type { Mail } from '../data/mails'
 import AccountSwitcher from './AccountSwitcher.vue'
