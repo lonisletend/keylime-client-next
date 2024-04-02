@@ -1,26 +1,26 @@
 <script setup lang="ts">
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@/components/ui/resizable';
+import { ref } from 'vue';
+import {ResizableHandle, ResizablePanel, ResizablePanelGroup,} from '@/components/ui/resizable';
 import {Separator} from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import {Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,} from '@/components/ui/select';
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,} from '@/components/ui/dropdown-menu';
+import {LogOut, Bolt, Search} from 'lucide-vue-next';
+import {Input} from "@/components/ui/input";
+import TaskList from "@/components/TaskList.vue";
+import {taskList} from "@/components/data/Task.ts";
+
+const searchValue = ref('');
+
+
 </script>
+
 
 
 <template>
   <div class="w-full h-full bg-white">
     <ResizablePanelGroup direction="horizontal">
-      <ResizablePanel :collapsible="false" :default-size="20" :min-size="15" :max-size="30">
+      <ResizablePanel :collapsible="false" :default-size="25" :min-size="20" :max-size="30">
         <div class="flex h-[52px] items-center justify-between px-4 py-2">
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-bold">
@@ -30,25 +30,91 @@ import {
           <DropdownMenu>
             <DropdownMenuTrigger class="flex items-center">
               <Avatar class="w-8 h-8">
-                <AvatarImage src="https://github.com/radix-vue.png" alt="@radix-vue" />
+                <AvatarImage src="https://gravatar.loli.net/avatar/3fe291420d30381731cca89f5fa7c451" alt="@radix-vue" />
                 <AvatarFallback>User</AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem>设置</DropdownMenuItem>
+              <DropdownMenuLabel>Lonisletend</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>退出登录</DropdownMenuItem>
+              <DropdownMenuItem class="cursor-pointer">
+                <Bolt class="mr-2 h-4 w-4" />
+                <span>设置</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem class="cursor-pointer">
+                <LogOut class="mr-2 h-4 w-4" />
+                <span>退出登录</span>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         <Separator />
+        <form class="bg-background/95 px-4 py-2 space-y-2 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div class="flex items-center justify-between space-x-2">
+            <div class="w-[50%]">
+              <Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="全部分类" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="null">
+                      全部分类
+                    </SelectItem>
+                    <SelectItem value="WorkFlow">
+                      WorkFlow
+                    </SelectItem>
+                    <SelectItem value="LiteLife">
+                      LiteLife
+                    </SelectItem>
+                    <SelectItem value="DevSpace">
+                      DevSpace
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+            <div class="w-[50%]">
+              <Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="进行中" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="0">
+                      未开始
+                    </SelectItem>
+                    <SelectItem value="5">
+                      进行中
+                    </SelectItem>
+                    <SelectItem value="10">
+                      已完成
+                    </SelectItem>
+                    <SelectItem value="15">
+                      已预期
+                    </SelectItem>
+                    <SelectItem value="20">
+                      已归档
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div class="relative">
+            <Search class="absolute left-2 top-2.5 size-4 text-muted-foreground" />
+            <Input v-model="searchValue" placeholder="Search" class="pl-8" />
+          </div>
+        </form>
+        <TaskList></TaskList>
       </ResizablePanel>
       <ResizableHandle with-handle />
-      <ResizablePanel :collapsible="false" :default-size="35" :min-size="20" :max-size="50">
+      <ResizablePanel :collapsible="false" :default-size="35" :min-size="25" :max-size="50">
         TaskList
       </ResizablePanel>
       <ResizableHandle with-handle />
-      <ResizablePanel :collapsible="false" :default-size="45" :min-size="25" :max-size="60">
+      <ResizablePanel :collapsible="false" :default-size="40" :min-size="30" :max-size="60">
         TaskInfo
       </ResizablePanel>
     </ResizablePanelGroup>
