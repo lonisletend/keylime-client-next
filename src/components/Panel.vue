@@ -107,7 +107,7 @@ const searchValue = ref('');
             <Input v-model="searchValue" placeholder="Search" class="pl-8" />
           </div>
         </form>
-        <TaskList></TaskList>
+        <TaskList :task-list="taskList"></TaskList>
       </ResizablePanel>
       <ResizableHandle with-handle />
       <ResizablePanel :collapsible="false" :default-size="35" :min-size="25" :max-size="50">
