@@ -4,13 +4,18 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import type { Task } from "@/components/data/Task.ts";
 import { cn } from '@/lib/utils'
+import dayjs from 'dayjs';
+import { EllipsisVertical, SquarePen, Trash } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface TaskListProps {
   taskList: Task[];
 }
 defineProps<TaskListProps>();
-
-
 
 
 </script>
@@ -27,17 +32,32 @@ defineProps<TaskListProps>();
                 {{ task.title }}
               </div>
             </div>
-            <div class="ml-auto text-xs space-x-1">
+            <div class="ml-auto flex items-center text-xs space-x-1">
               <Badge variant="outline">P{{ task.priority }}</Badge>
               <Badge>{{ task.categoryName }}</Badge>
+              <DropdownMenu>
+                <DropdownMenuTrigger>
+                  <EllipsisVertical class="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem class="cursor-pointer">
+                    <SquarePen class="mr-2 h-4 w-4" />
+                    <span>编辑</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem class="cursor-pointer text-[#E11D48]/80 hover:text-[#E11D48]">
+                    <Trash class="mr-2 h-4 w-4" />
+                    <span>删除</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <div class="flex items-center h-6">
             <Progress v-model="task.complNumRatio" :class="cn('w-full bg-[#16a34a]/20 [&>div]:bg-[#16a34a]')" />
           </div>
           <div class="flex items-center justify-between">
-            <span>2024-01-01</span>
-            <span>2024-01-31</span>
+            <span>{{ dayjs(task.startTime * 1000).format('YYYY-MM-DD') }}</span>
+            <span>{{ dayjs(task.endTime * 1000).format('YYYY-MM-DD') }}</span>
           </div>
         </div>
       </button>
