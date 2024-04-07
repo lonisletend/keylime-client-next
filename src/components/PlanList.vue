@@ -5,7 +5,7 @@ import { Progress } from '@/components/ui/progress';
 import type { Plan } from "@/components/data/plan";
 import { cn } from '@/lib/utils'
 import dayjs from 'dayjs';
-import { EllipsisVertical, SquarePen, Trash } from 'lucide-vue-next';
+import { EllipsisVertical, SquarePen, Archive, Trash } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -44,6 +44,10 @@ defineProps<PlanListProps>();
                     <SquarePen class="mr-2 h-4 w-4" />
                     <span>编辑</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem class="cursor-pointer">
+                    <Archive class="mr-2 h-4 w-4" />
+                    <span>归档</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem class="cursor-pointer text-[#E11D48]/80 hover:text-[#E11D48]">
                     <Trash class="mr-2 h-4 w-4" />
                     <span>删除</span>
@@ -53,7 +57,8 @@ defineProps<PlanListProps>();
             </div>
           </div>
           <div class="flex items-center h-6">
-            <Progress v-model="plan.complNumRatio" :class="cn('w-full bg-[#16a34a]/20 [&>div]:bg-[#16a34a]')" />
+            <!-- <Progress v-model="plan.complNumRatio" :class="cn('w-full bg-[#16a34a]/20 [&>div]:bg-[#16a34a]')" /> -->
+            <Progress v-model="plan.complNumRatio" />
           </div>
           <div class="flex items-center justify-between">
             <span>{{ dayjs(plan.startTime * 1000).format('YYYY-MM-DD') }}</span>

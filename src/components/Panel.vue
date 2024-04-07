@@ -5,8 +5,9 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, } from '@/components/ui/dropdown-menu';
-import { LogOut, Bolt, Search } from 'lucide-vue-next';
+import { LogOut, Bolt, Search, Plus } from 'lucide-vue-next';
 import { Input } from "@/components/ui/input";
+import { Button } from '@/components/ui/button'
 import PlanList from "@/components/PlanList.vue";
 import { planList } from "@/components/data/plan";
 
@@ -97,7 +98,7 @@ const searchValue = ref('');
                         已完成
                       </SelectItem>
                       <SelectItem value="15">
-                        已预期
+                        已过期
                       </SelectItem>
                       <SelectItem value="20">
                         已归档
@@ -107,10 +108,18 @@ const searchValue = ref('');
                 </Select>
               </div>
             </div>
-            <div class="relative">
-              <Search class="absolute left-2 top-2.5 size-4 text-muted-foreground" />
-              <Input v-model="searchValue" placeholder="Search" class="pl-8" />
+            <div class="flex items-center justify-between">
+              <div class="relative flex-auto">
+                <Search class="absolute left-2 top-2.5 size-4 text-muted-foreground" />
+                <Input v-model="searchValue" placeholder="查询计划" class="pl-8" />
+              </div>
+              <div class="w-12 flex items-center justify-end">
+                <Button variant="outline" size="icon">
+                  <Plus class="w-4 h-4" />
+                </Button>
+              </div>
             </div>
+
           </form>
           <!-- PlanList -->
           <PlanList class="px-4 py-2" :plan-list="planList"></PlanList>
