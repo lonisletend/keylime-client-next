@@ -1,4 +1,4 @@
-export const taskList = [
+export const planList = [
     {
         "id": 21,
         "title": "【M3】WMS5效期调整项目",
@@ -376,4 +376,4 @@ export const taskList = [
     }
 ]
 
-export type Task = (typeof taskList)[number]
+export type Plan = (typeof planList)[number]
