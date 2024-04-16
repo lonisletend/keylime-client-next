@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, } from '@/components/ui/resizable';
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -8,11 +9,18 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { LogOut, Bolt, Search, Plus } from 'lucide-vue-next';
 import { Input } from "@/components/ui/input";
 import { Button } from '@/components/ui/button'
+
 import PlanList from "@/components/PlanList.vue";
-import { planList } from "@/components/data/plan";
+import { planList } from "@/components/data/plan.ts";
+import type { IPlan } from "@/components/data/plan.ts";
+import Plan from "@/components/Plan.vue";
 
 const searchValue = ref('');
+const selectedPlan = ref<IPlan | null>(null);
 
+function refreshSelectedPlan(plan: IPlan) {
+  selectedPlan.value = plan;
+}
 
 </script>
 
@@ -25,7 +33,7 @@ const searchValue = ref('');
         <div class="w-full h-full flex flex-col">
           <!-- KeyLime -->
           <div class="flex items-center justify-between px-4 py-2">
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center  h-[36px] space-x-2">
               <h1 class="text-xl font-bold">
                 KeyLime
               </h1>
@@ -122,13 +130,13 @@ const searchValue = ref('');
 
           </form>
           <!-- PlanList -->
-          <PlanList class="px-4 py-2" :plan-list="planList"></PlanList>
+          <PlanList class="px-4 py-2" :plan-list="planList" @selected="refreshSelectedPlan"></PlanList>
         </div>
 
       </ResizablePanel>
       <ResizableHandle with-handle />
       <ResizablePanel :collapsible="false" :default-size="35" :min-size="25" :max-size="50">
-        TaskList
+        <Plan :plan="selectedPlan" />
       </ResizablePanel>
       <ResizableHandle with-handle />
       <ResizablePanel :collapsible="false" :default-size="40" :min-size="30" :max-size="60">

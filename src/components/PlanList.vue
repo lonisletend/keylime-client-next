@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import {ref} from "vue";
+
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import type { Plan } from "@/components/data/plan";
+import type { IPlan } from "@/components/data/plan.ts";
 import { cn } from '@/lib/utils'
 import dayjs from 'dayjs';
 import { EllipsisVertical, SquarePen, Archive, Trash } from 'lucide-vue-next';
@@ -13,10 +15,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 interface PlanListProps {
-  planList: Plan[];
+  planList: IPlan[];
 }
 defineProps<PlanListProps>();
+const emits = defineEmits(['selected'])
 
+const selectedPlanId = ref<number | null>(null);
+function selectPlan(plan: IPlan) {
+  selectedPlanId.value = plan.id;
+  emits('selected', plan);
+}
 
 </script>
 
@@ -24,7 +32,8 @@ defineProps<PlanListProps>();
   <ScrollArea class="h-screen flex">
     <div class="flex-1 flex flex-col gap-4">
       <button v-for="plan of planList" :key="plan.id" :class="cn(
-        'flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent')">
+        'flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent', selectedPlanId === plan.id && 'bg-muted')"
+              @click="selectPlan(plan)">
         <div class="flex w-full flex-col gap-1">
           <div class="flex items-center">
             <div class="flex items-center gap-2">
@@ -33,7 +42,7 @@ defineProps<PlanListProps>();
               </div>
             </div>
             <div class="ml-auto flex items-center text-xs space-x-1">
-              <Badge>{{ plan.categoryName }}</Badge>
+              <Badge class="bg-primary/80">{{ plan.categoryName }}</Badge>
               <Badge variant="outline">P{{ plan.priority }}</Badge>
               <DropdownMenu>
                 <DropdownMenuTrigger>

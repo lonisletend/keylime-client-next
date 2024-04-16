@@ -2,7 +2,7 @@ export const planList = [
     {
         "id": 21,
         "title": "【M3】WMS5效期调整项目",
-        "description": "M3】WMS5效期调整项目",
+        "description": "【M3】WMS5效期调整项目描述 【M3】WMS5效期调整项目描述 【M3】WMS5效期调整项目描述 【M3】WMS5效期调整项目描述",
         "type": 0,
         "catId": 1,
         "categoryName": "WorkFlow",
@@ -376,4 +376,4 @@ export const planList = [
     }
 ]
 
-export type Plan = (typeof planList)[number]
+export type IPlan = (typeof planList)[number]
