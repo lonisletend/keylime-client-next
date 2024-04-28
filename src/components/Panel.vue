@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, } from '@/components/ui/resizable';
 import { Separator } from "@/components/ui/separator";
@@ -21,6 +21,10 @@ const selectedPlan = ref<IPlan | null>(null);
 function refreshSelectedPlan(plan: IPlan) {
   selectedPlan.value = plan;
 }
+
+onMounted(() => {
+  selectedPlan.value = planList ? planList[0] : null;
+});
 
 </script>
 

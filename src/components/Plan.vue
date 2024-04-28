@@ -3,14 +3,14 @@
 import dayjs from 'dayjs';
 
 import type { IPlan } from "@/components/data/plan.ts";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/ui/tabs";
-import {Separator} from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from '@/components/ui/skeleton';
-import {Button} from "@/components/ui/button";
-import {Archive, EllipsisVertical, Pencil, SquarePen, Trash} from "lucide-vue-next";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
-import {Badge} from "@/components/ui/badge";
-import {cn} from "@/lib/utils.ts";
+import { Button } from "@/components/ui/button";
+import { Archive, EllipsisVertical, Pencil, SquarePen, Trash } from "lucide-vue-next";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils.ts";
 
 interface PlanProps {
   plan: IPlan;
@@ -56,44 +56,44 @@ defineProps<PlanProps>()
     </div>
     <div class="px-4 py-2">
       <div class="flex items-center h-10">
-          <span class=" text-lg text-muted-foreground w-32">
-            分类 | 优先级
-          </span>
+        <span class=" text-lg text-muted-foreground w-32">
+          分类 | 优先级
+        </span>
         <div class="space-x-2">
           <Badge class="h-8 bg-primary/80 rounded-full">{{ plan.categoryName }}</Badge>
           <Badge variant="outline" class="h-8 rounded-full">P{{ plan.priority }}</Badge>
         </div>
       </div>
       <div class="flex items-center h-10">
-          <span class=" text-lg text-muted-foreground w-32">
-            开始时间
-          </span>
+        <span class=" text-lg text-muted-foreground w-32">
+          开始时间
+        </span>
         <span>
-            {{ dayjs(plan.startTime * 1000).format('YYYY-MM-DD') }}
-          </span>
+          {{ dayjs(plan.startTime * 1000).format('YYYY-MM-DD') }}
+        </span>
       </div>
       <div class="flex items-center h-10">
-          <span class=" text-lg text-muted-foreground w-32">
-            结束时间
-          </span>
+        <span class=" text-lg text-muted-foreground w-32">
+          结束时间
+        </span>
         <span>
-            {{ dayjs(plan.endTime * 1000).format('YYYY-MM-DD') }}
-          </span>
+          {{ dayjs(plan.endTime * 1000).format('YYYY-MM-DD') }}
+        </span>
       </div>
       <div class="flex items-center h-10">
-          <span class=" text-lg text-muted-foreground w-32">
-            当前天数
-          </span>
+        <span class=" text-lg text-muted-foreground w-32">
+          当前天数
+        </span>
         <div class="flex">
           <span class="w-20">{{ plan.currDay }} / {{ plan.expDay }}</span>
           <span class="w-4">({{ plan.currDayRatio }}%)</span>
         </div>
       </div>
       <div class="flex items-center h-10">
-          <span class=" text-lg text-muted-foreground w-32">
-            当前进度
-          </span>
-        <div :class="cn('flex', plan.currDayRatio <= plan.complNumRatio ? 'text-green-500': 'text-orange-500')">
+        <span class=" text-lg text-muted-foreground w-32">
+          当前进度
+        </span>
+        <div :class="cn('flex', plan.currDayRatio <= plan.complNumRatio ? 'text-green-500' : 'text-orange-500')">
           <span class="w-20">{{ plan.complNum }} / {{ plan.expNum }}</span>
           <span class="w-4">({{ plan.complNumRatio }}%)</span>
         </div>
@@ -114,16 +114,18 @@ defineProps<PlanProps>()
   <ScrollArea class="h-screen">
     <div class="w-full h-full px-4 py-2">
       <Tabs default-value="await">
-        <div class="flex items-center justify-end">
+        <div class="flex items-center justify-between">
+          <div>
+            <TabsList class="ml-auto" v-if="plan">
+              <TabsTrigger value="await" class="text-zinc-600 dark:text-zinc-200">
+                未完成
+              </TabsTrigger>
+              <TabsTrigger value="finished" class="text-zinc-600 dark:text-zinc-200">
+                已完成
+              </TabsTrigger>
+            </TabsList>
+          </div>
           <div>ColumnsSetting</div>
-          <TabsList class="ml-auto" v-if="plan">
-            <TabsTrigger value="await" class="text-zinc-600 dark:text-zinc-200">
-              未完成
-            </TabsTrigger>
-            <TabsTrigger value="finished" class="text-zinc-600 dark:text-zinc-200">
-              已完成
-            </TabsTrigger>
-          </TabsList>
         </div>
         <TabsContent value="await" class="m-0">
           未完成
@@ -139,6 +141,4 @@ defineProps<PlanProps>()
 
 </template>
 
-<style scoped>
-
-</style>
+<style scoped></style>
