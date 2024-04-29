@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Archive, EllipsisVertical, Pencil, SquarePen, Trash } from "lucide-vue-next";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from "@/lib/utils.ts";
+
+import { taskList } from "@/components/data/tasks.ts";
+import TaskList from "@/components/TaskList.vue";
 
 interface PlanProps {
   plan: IPlan;
@@ -128,10 +132,10 @@ defineProps<PlanProps>()
           <div>ColumnsSetting</div>
         </div>
         <TabsContent value="await" class="m-0">
-          未完成
+          <TaskList :task-list="taskList" />
         </TabsContent>
         <TabsContent value="finished" class="m-0">
-          已完成
+          <TaskList :task-list="taskList" />
         </TabsContent>
       </Tabs>
     </div>

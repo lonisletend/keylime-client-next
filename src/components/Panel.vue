@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, } from '@/components/ui/dropdown-menu';
 import { LogOut, Bolt, Search, Plus } from 'lucide-vue-next';
 import { Input } from "@/components/ui/input";
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/button';
 
 import PlanList from "@/components/PlanList.vue";
 import { planList } from "@/components/data/plan.ts";
