@@ -79,7 +79,7 @@
               </DropdownMenuItem>
               <DropdownMenuItem @click="assignTask(task)">
                 <CalendarClock class="mr-2 h-4 w-4" />
-                分配
+                安排日程
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
@@ -202,8 +202,8 @@ const editTask = (task) => {
 }
 
 const assignTask = (task) => {
-  console.log('分配任务:', task)
-  // TODO: 打开分配对话框
+  console.log('安排日程任务:', task)
+  // TODO: 打开安排日程对话框
 }
 
 const deleteTask = (task) => {

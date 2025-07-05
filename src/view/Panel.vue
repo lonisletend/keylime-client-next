@@ -6,7 +6,7 @@
         <div class="flex-1 h-full bg-gray-50 flex" v-if="menuInfo.mode === 'plan'">
             <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
                 <ResizablePanel :minSize="30" :defaultSize="45" class="h-full bg-white min-w-0">
-                    <PlanView />
+                    <PlanView v-model:categoryId="menuInfo.categoryId" />
                 </ResizablePanel>
                 <ResizableHandle />
                 <ResizablePanel :minSize="30" :defaultSize="55" class="flex-1 h-full bg-gray-50 min-w-0">

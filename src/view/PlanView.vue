@@ -2,7 +2,12 @@
   <div class="flex flex-col h-full w-full">
     <!-- 顶部搜索栏 -->
     <div class="h-14 flex items-center px-4 bg-white">
-      <Input placeholder="搜索计划..." class="focus:border-slate-200"/>
+      <Input 
+        v-model="search"
+        placeholder="搜索计划..." 
+        class="focus:border-slate-200"
+        @keyup.enter="handleSearch"
+      />
     </div>
     <!-- 中部tab和新增按钮 -->
     <div class="h-12 flex items-center justify-between px-4 bg-white">
@@ -25,10 +30,17 @@
     </div>
     <!-- 下部计划列表 -->
     <div class="flex-1 overflow-auto p-4 w-full">
-      <div v-if="filteredPlans.length === 0" class="text-slate-400 text-center mt-10">暂无计划</div>
-      <div class="w-full space-y-3">
+      <!-- 加载状态 -->
+      <div v-if="plansLoading" class="flex items-center justify-center py-8">
+        <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
+        <span class="ml-3 text-gray-600">加载中...</span>
+      </div>
+      <!-- 空数据状态 -->
+      <div v-else-if="plans.length === 0" class="text-slate-400 text-center mt-10">暂无计划</div>
+      <!-- 计划列表 -->
+      <div v-else class="w-full space-y-3">
         <Button
-          v-for="plan in filteredPlans" 
+          v-for="plan in plans" 
           :key="plan.id" 
           variant="outline"
           :class="[
@@ -37,7 +49,7 @@
               ? 'bg-slate-100 border-slate-300 text-slate-700' 
               : 'hover:border-gray-300'
           ]"
-          @click="selectPlan(plan.id)"
+          @click="plan.id && selectPlan(plan.id)"
         >
           <div class="space-y-2 w-full">
             <!-- 计划标题 -->
@@ -50,15 +62,15 @@
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="w-40">
-                  <DropdownMenuItem @click="editPlan(plan.id)" class="cursor-pointer">
+                  <DropdownMenuItem @click="plan.id && editPlan(plan.id)" class="cursor-pointer">
                     <Edit class="w-4 h-4 mr-2" />
                     编辑
                   </DropdownMenuItem>
-                  <DropdownMenuItem @click="archivePlan(plan.id)" class="cursor-pointer">
+                  <DropdownMenuItem @click="plan.id && archivePlan(plan.id)" class="cursor-pointer">
                     <Archive class="w-4 h-4 mr-2" />
                     归档
                   </DropdownMenuItem>
-                  <DropdownMenuItem @click="deletePlan(plan.id)" class="cursor-pointer text-red-600 focus:text-red-600">
+                  <DropdownMenuItem @click="plan.id && deletePlan(plan.id)" class="cursor-pointer text-red-600 focus:text-red-600">
                     <Trash2 class="w-4 h-4 mr-2" />
                     删除
                   </DropdownMenuItem>
@@ -82,26 +94,26 @@
                 <span>{{ '剩余 ' + plan.countDownDay + ' 天' }}</span>
               </div>
               <div class="flex h-5 items-center justify-start space-x-4 text-slate-500">
-                <span :class="{ 'text-[#42b983]': plan.complNumRatio > plan.currDayRatio, 'text-[#e07a7a]': plan.complNumRatio <= plan.currDayRatio }">
-                  {{ plan.complNumRatio + '%' }}
+                <span :class="{ 'text-[#42b983]': (plan.complNumRatio || 0) > (plan.currDayRatio || 0), 'text-[#e07a7a]': (plan.complNumRatio || 0) <= (plan.currDayRatio || 0) }">
+                  {{ (plan.complNumRatio || 0) + '%' }}
                 </span>
                 <Separator orientation="vertical" />
-                <span class="text-[#FFA62F]">{{ plan.currDayRatio + '%' }}</span>
+                <span class="text-[#FFA62F]">{{ (plan.currDayRatio || 0) + '%' }}</span>
               </div>
             </div>
             <!-- 计划进度条 -->
-            <ProgressBar :actualRatio="plan.complNumRatio" :expectRatio="plan.currDayRatio" class="w-full" />
+            <ProgressBar :actualRatio="plan.complNumRatio || 0" :expectRatio="plan.currDayRatio || 0" class="w-full" />
             <div class="w-full flex items-center justify-between">
               <div class="flex h-5 items-center justify-start space-x-4 text-slate-500">
                 <div class="flex items-center space-x-1">
                   <Play class="w-3 h-3" />
-                  <span>开始：{{ formatDate(plan.startTime) }}</span>
+                  <span>开始：{{ plan.startTime ? formatDate(parseInt(plan.startTime.toString())) : '未设置' }}</span>
                 </div>
               </div>
               <div class="flex h-5 items-center justify-start space-x-4 text-slate-500">
                 <div class="flex items-center space-x-1">
                   <Calendar class="w-3 h-3" />
-                  <span>结束：{{ formatDate(plan.endTime) }}</span>
+                  <span>结束：{{ plan.endTime ? formatDate(parseInt(plan.endTime.toString())) : '未设置' }}</span>
                 </div>
               </div>
             </div>
@@ -109,75 +121,552 @@
         </Button>
       </div>
     </div>
+
+    <!-- 计划新增/编辑对话框 -->
+    <Dialog v-model:open="dialogOpen">
+      <DialogContent class="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ dialogTitle }}</DialogTitle>
+        </DialogHeader>
+        
+        <form @submit.prevent="savePlan" class="space-y-4">
+          <!-- 计划标题 -->
+          <div class="space-y-2">
+            <Label for="title">计划标题</Label>
+            <Input 
+              id="title"
+              v-model="planForm.title" 
+              placeholder="请输入计划标题"
+              required
+            />
+          </div>
+
+          <!-- 计划描述 -->
+          <div class="space-y-2">
+            <Label for="description">计划描述</Label>
+            <Textarea 
+              id="description"
+              v-model="planForm.description" 
+              placeholder="请输入计划描述"
+              rows="3"
+            />
+          </div>
+
+          <!-- 计划分类 -->
+          <div class="space-y-2">
+            <Label for="category">计划分类</Label>
+            <Select v-model="planForm.catId" class="w-full">
+              <SelectTrigger>
+                <SelectValue placeholder="请选择分类" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem 
+                  v-for="category in categories" 
+                  :key="category.id" 
+                  :value="category.id"
+                >
+                  {{ category.name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <!-- 优先级 -->
+          <div class="space-y-2">
+            <Label for="priority">优先级</Label>
+            <Select v-model="planForm.priority" class="w-full">
+              <SelectTrigger>
+                <SelectValue placeholder="请选择优先级" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem 
+                  v-for="priority in priorities" 
+                  :key="priority.value" 
+                  :value="priority.value"
+                >
+                  {{ priority.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <!-- 计划任务数 -->
+          <div class="space-y-2">
+            <Label for="expNum">计划任务数</Label>
+            <NumberField 
+              v-model="planForm.expNum" 
+              :min="1"
+              class="w-full"
+            >
+              <NumberFieldInput 
+                id="expNum"
+                placeholder="请输入任务数"
+              />
+            </NumberField>
+          </div>
+
+          <!-- 开始时间 -->
+          <div class="space-y-2">
+            <Label for="startTime">开始时间</Label>
+            <Popover>
+              <PopoverTrigger as-child>
+                <Button
+                  variant="outline"
+                  class="w-full justify-start text-left font-normal"
+                  :class="!planForm.startTime && 'text-muted-foreground'"
+                >
+                  <Calendar class="mr-2 h-4 w-4" />
+                  {{ planForm.startTime ? formatDisplayDate(planForm.startTime) : '请选择开始时间' }}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent class="w-auto p-0" align="start">
+                <CalendarComponent
+                  v-model="startDate"
+                  @update:model-value="updateStartTime"
+                  mode="single"
+                  :initial-focus="true"
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <!-- 结束时间 -->
+          <div class="space-y-2">
+            <Label for="endTime">结束时间</Label>
+            <Popover>
+              <PopoverTrigger as-child>
+                <Button
+                  variant="outline"
+                  class="w-full justify-start text-left font-normal"
+                  :class="!planForm.endTime && 'text-muted-foreground'"
+                >
+                  <Calendar class="mr-2 h-4 w-4" />
+                  {{ planForm.endTime ? formatDisplayDate(planForm.endTime) : '请选择结束时间' }}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent class="w-auto p-0" align="start">
+                <CalendarComponent
+                  v-model="endDate"
+                  @update:model-value="updateEndTime"
+                  mode="single"
+                  :initial-focus="true"
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+        </form>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="cancelEdit">
+            取消
+          </Button>
+          <Button type="button" @click="savePlan" :disabled="saving">
+            {{ saving ? '保存中...' : '保存' }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, watch, reactive, onMounted } from 'vue';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { NumberField, NumberFieldInput } from '@/components/ui/number-field';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, EllipsisVertical, Edit, Archive, Trash2, Play, Calendar } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import type { DateValue } from '@internationalized/date';
+import { CalendarDate } from '@internationalized/date';
 
 import ProgressBar from '@/components/custom/ProgressBar.vue';
 
 import { formatDate } from '@/utils/index';
+import { 
+  getPlanList, 
+  addPlan as apiAddPlan, 
+  updatePlan as apiUpdatePlan, 
+  deletePlan as apiDeletePlan, 
+  archivePlan as apiArchivePlan,
+  getCategoryList,
+  type Plan, 
+  type Category
+} from '@/api';
 
-const search = ref('')
-const tabs = [
-  { label: '未开始', value: 'pending' },
-  { label: '进行中', value: 'doing' }
-]
-const selectedTab = ref('pending')
-const selectedPlanId = ref<number | null>(null)
+// 定义 props 和 emits
+interface Props {
+  categoryId?: number | null
+}
 
-// mock 计划数据
-const plans = ref([
-  {"id":1,"title":"WMS 开发","description":"WMS 开发","type":0,"catId":1,"categoryName":"WorkFlow","priority":1,"startTime":1748707200,"endTime":1751039999,"currDay":23,"countDownDay":5,"expDay":27,"currDayRatio":85.19,"expNum":10,"complNum":3,"complNumRatio":30,"status":5,"statusName":"进行中","userId":1,"ct":1687428104095,"ut":1748970629375,"dt":0,"isDeleted":0},
-  {"id":2,"title":"WMS 开发","description":"WMS 开发","type":0,"catId":1,"categoryName":"WorkFlow","priority":1,"startTime":1748707200,"endTime":1751039999,"currDay":23,"countDownDay":5,"expDay":27,"currDayRatio":85.19,"expNum":10,"complNum":3,"complNumRatio":30,"status":5,"statusName":"进行中","userId":1,"ct":1687428104095,"ut":1748970629375,"dt":0,"isDeleted":0},
-  {"id":3,"title":"WMS 开发","description":"WMS 开发","type":0,"catId":1,"categoryName":"WorkFlow","priority":1,"startTime":1748707200,"endTime":1751039999,"currDay":23,"countDownDay":5,"expDay":27,"currDayRatio":85.19,"expNum":10,"complNum":3,"complNumRatio":30,"status":5,"statusName":"进行中","userId":1,"ct":1687428104095,"ut":1748970629375,"dt":0,"isDeleted":0}
-])
-
-const filteredPlans = computed(() => {
-  return plans.value.filter(
-    p => true
-  )
+const props = withDefaults(defineProps<Props>(), {
+  categoryId: null
 })
 
-function addPlan() {
-  // 这里只是 mock，实际可弹窗或跳转
-  plans.value.push({
-    id: Date.now(),
-    title: '新计划',
-    status: selectedTab.value,
-    desc: '新添加的计划'
-  })
+// 搜索输入框
+const search = ref('')
+
+// 查询参数
+const queryParam = reactive({
+  catId: null as number | null,
+  title: null as string | null,
+  status: null as number | null,
+})
+
+// 计划数据和加载状态
+const plans = ref<Plan[]>([])
+const plansLoading = ref(false)
+
+const tabs = [
+  { label: '全部', value: null },
+  { label: '未开始', value: 0 },
+  { label: '进行中', value: 5 },
+  { label: '已完成', value: 15 }
+]
+
+const priorities = [
+  { label: 'P0', value: 0 },
+  { label: 'P1', value: 1 },
+  { label: 'P2', value: 2 }
+]
+
+// 分类数据
+const categories = ref<Category[]>([])
+
+const selectedTab = ref<number | null>(null)
+const selectedPlanId = ref<number | null>(null)
+
+// Dialog 表单相关变量
+const dialogOpen = ref(false)
+const dialogTitle = ref('')
+const isEditing = ref(false)
+const saving = ref(false)
+
+// 表单数据
+const planForm = reactive({
+  id: null as number | null,
+  title: '',
+  description: '',
+  catId: null as number | null,
+  priority: null as number | null,
+  expNum: null as number | null,
+  startTime: null as number | null,
+  endTime: null as number | null,
+})
+
+// 日期选择器辅助变量
+const startDate = ref<DateValue>()
+const endDate = ref<DateValue>()
+
+// 加载分类数据
+async function loadCategories() {
+  try {
+    const response = await getCategoryList()
+    if (response && response.code === 0 && response.data) {
+      categories.value = response.data
+      console.log('分类数据加载成功:', response.data)
+    } else {
+      console.warn('获取分类数据失败:', response?.message)
+      categories.value = []
+    }
+  } catch (error) {
+    console.error('获取分类数据出错:', error)
+    categories.value = []
+  }
+}
+
+// 刷新计划列表方法
+async function refreshPlanList() {
+  try {
+    plansLoading.value = true
+    console.log('刷新计划列表，查询参数:', queryParam)
+    
+    const response = await getPlanList(queryParam)
+    
+    if (response && response.code === 0 && response.data) {
+      plans.value = response.data
+      console.log('计划列表加载成功:', response.data)
+    } else {
+      console.warn('获取计划列表失败:', response?.message)
+      plans.value = []
+    }
+  } catch (error) {
+    console.error('获取计划列表出错:', error)
+    plans.value = []
+  } finally {
+    plansLoading.value = false
+  }
+}
+
+// 监听 categoryId 变化
+watch(() => props.categoryId, (newCategoryId) => {
+  console.log('PlanView 接收到的 categoryId 变化:', newCategoryId)
+  // 更新查询参数并刷新列表
+  queryParam.catId = newCategoryId
+  refreshPlanList()
+}, { immediate: true })
+
+// 监听 selectedTab 变化
+watch(() => selectedTab.value, (newTab) => {
+  console.log('状态切换:', newTab)
+  queryParam.status = newTab
+  refreshPlanList()
+})
+
+// 组件挂载时初始化
+onMounted(() => {
+  // 初始化查询参数
+  queryParam.catId = props.categoryId
+  // 加载初始数据
+  refreshPlanList()
+  // 加载分类列表
+  loadCategories()
+})
+
+// 处理搜索功能
+function handleSearch() {
+  queryParam.title = search.value || null
+  refreshPlanList()
 }
 
 function selectPlan(planId: number) {
   selectedPlanId.value = planId
 }
 
-function editPlan(planId: number) {
-  console.log('编辑计划:', planId)
-  // TODO: 实现编辑功能
-}
-
-function archivePlan(planId: number) {
+// 归档计划功能
+async function archivePlan(planId: number) {
   console.log('归档计划:', planId)
-  // TODO: 实现归档功能
+  
+  if (!confirm('确定要归档这个计划吗？')) return
+
+  try {
+    const response = await apiArchivePlan(planId)
+    if (response && response.code === 0) {
+      console.log('计划归档成功')
+      // 刷新列表
+      refreshPlanList()
+    } else {
+      console.error('归档计划失败:', response?.message)
+      alert('归档计划失败: ' + (response?.message || '未知错误'))
+    }
+  } catch (error) {
+    console.error('归档计划出错:', error)
+    alert('归档计划出错')
+  }
 }
 
-function deletePlan(planId: number) {
+// 删除计划功能
+async function deletePlan(planId: number) {
   console.log('删除计划:', planId)
-  // TODO: 实现删除功能，可以弹出确认对话框
-  const index = plans.value.findIndex(p => p.id === planId)
-  if (index > -1) {
-    plans.value.splice(index, 1)
+  
+  if (!confirm('确定要删除这个计划吗？此操作不可恢复！')) return
+
+  try {
+    const response = await apiDeletePlan(planId)
+    if (response && response.code === 0) {
+      console.log('计划删除成功')
+      // 刷新列表
+      refreshPlanList()
+    } else {
+      console.error('删除计划失败:', response?.message)
+      alert('删除计划失败: ' + (response?.message || '未知错误'))
+    }
+  } catch (error) {
+    console.error('删除计划出错:', error)
+    alert('删除计划出错')
   }
+}
+
+// ============ Dialog 表单相关函数 ============
+
+// 日期格式化函数
+function formatDisplayDate(timestamp: number): string {
+  return formatDate(timestamp)
+}
+
+// 重置表单
+function resetForm() {
+  planForm.id = null
+  planForm.title = ''
+  planForm.description = ''
+  planForm.catId = props.categoryId
+  planForm.priority = null
+  planForm.expNum = null
+  planForm.startTime = null
+  planForm.endTime = null
+  startDate.value = undefined
+  endDate.value = undefined
+}
+
+// 时间戳转换函数
+function dateToStartTimestamp(date: DateValue): number {
+  const jsDate = new Date(date.year, date.month - 1, date.day, 0, 0, 0, 0)
+  return Math.floor(jsDate.getTime() / 1000)
+}
+
+function dateToEndTimestamp(date: DateValue): number {
+  const jsDate = new Date(date.year, date.month - 1, date.day, 23, 59, 59, 999)
+  return Math.floor(jsDate.getTime() / 1000)
+}
+
+// 时间戳转换为 DateValue
+function timestampToDateValue(timestamp: number): DateValue {
+  const jsDate = new Date(timestamp * 1000)
+  return new CalendarDate(jsDate.getFullYear(), jsDate.getMonth() + 1, jsDate.getDate())
+}
+
+// 更新开始时间
+function updateStartTime(date: DateValue | undefined) {
+  if (date) {
+    startDate.value = date
+    planForm.startTime = dateToStartTimestamp(date)
+  } else {
+    startDate.value = undefined
+    planForm.startTime = null
+  }
+}
+
+// 更新结束时间
+function updateEndTime(date: DateValue | undefined) {
+  if (date) {
+    endDate.value = date
+    planForm.endTime = dateToEndTimestamp(date)
+  } else {
+    endDate.value = undefined
+    planForm.endTime = null
+  }
+}
+
+// 取消编辑
+function cancelEdit() {
+  dialogOpen.value = false
+  resetForm()
+}
+
+// 保存计划
+async function savePlan() {
+  // 表单验证
+  if (!planForm.title.trim()) {
+    alert('请输入计划标题')
+    return
+  }
+
+  if (!planForm.catId) {
+    alert('请选择计划分类')
+    return
+  }
+
+  if (!planForm.priority) {
+    alert('请选择优先级')
+    return
+  }
+
+  if (!planForm.expNum || planForm.expNum <= 0) {
+    alert('请输入有效的任务数')
+    return
+  }
+
+  if (!planForm.startTime || !planForm.endTime) {
+    alert('请选择开始时间和结束时间')
+    return
+  }
+
+  if (planForm.startTime >= planForm.endTime) {
+    alert('结束时间必须晚于开始时间')
+    return
+  }
+
+  try {
+    saving.value = true
+
+    const planData: Plan = {
+      title: planForm.title,
+      description: planForm.description,
+      categoryId: planForm.catId,
+      priority: planForm.priority,
+      // 将秒级时间戳转换为毫秒级时间戳字符串（如果后端需要）
+      startTime: planForm.startTime.toString(),
+      endTime: planForm.endTime.toString(),
+      // 添加其他必要字段
+      expNum: planForm.expNum,
+    }
+
+    let response
+    if (planForm.id) {
+      // 编辑模式
+      planData.id = planForm.id
+      response = await apiUpdatePlan(planData)
+    } else {
+      // 新增模式
+      response = await apiAddPlan(planData)
+    }
+
+    if (response && response.code === 0) {
+      console.log(`计划${planForm.id ? '更新' : '创建'}成功`)
+      dialogOpen.value = false
+      resetForm()
+      // 刷新列表
+      refreshPlanList()
+    } else {
+      console.error(`${planForm.id ? '更新' : '创建'}计划失败:`, response?.message)
+      alert(`${planForm.id ? '更新' : '创建'}计划失败: ` + (response?.message || '未知错误'))
+    }
+  } catch (error) {
+    console.error(`${planForm.id ? '更新' : '创建'}计划出错:`, error)
+    alert(`${planForm.id ? '更新' : '创建'}计划出错`)
+  } finally {
+    saving.value = false
+  }
+}
+
+// 重写新增计划函数
+async function addPlan() {
+  resetForm()
+  dialogTitle.value = '新增计划'
+  isEditing.value = false
+  dialogOpen.value = true
+}
+
+// 重写编辑计划函数
+async function editPlan(planId: number) {
+  const plan = plans.value.find(p => p.id === planId)
+  if (!plan) {
+    alert('找不到要编辑的计划')
+    return
+  }
+
+  // 填充表单数据
+  planForm.id = plan.id || null
+  planForm.title = plan.title
+  planForm.description = plan.description || ''
+  planForm.catId = plan.categoryId || plan.catId || null
+  planForm.priority = plan.priority || null
+  planForm.expNum = plan.expNum || null
+
+  // 处理时间字段 - 兼容不同的时间格式
+  if (plan.startTime) {
+    const startTimestamp = typeof plan.startTime === 'string' ? parseInt(plan.startTime) : plan.startTime
+    planForm.startTime = startTimestamp
+    startDate.value = timestampToDateValue(startTimestamp)
+  }
+
+  if (plan.endTime) {
+    const endTimestamp = typeof plan.endTime === 'string' ? parseInt(plan.endTime) : plan.endTime
+    planForm.endTime = endTimestamp
+    endDate.value = timestampToDateValue(endTimestamp)
+  }
+
+  dialogTitle.value = '编辑计划'
+  isEditing.value = true
+  dialogOpen.value = true
 }
 </script>
 

@@ -27,9 +27,17 @@ export interface Plan {
   title: string;
   description?: string;
   categoryId?: number;
+  categoryName?: string;
   startDate?: string;
   endDate?: string;
+  startTime?: string;
+  endTime?: string;
   status?: string;
+  statusName?: string;
+  priority?: number;
+  complNumRatio?: number;
+  currDayRatio?: number;
+  countDownDay?: number;
   [key: string]: any;
 }
 
@@ -49,7 +57,9 @@ export interface QueryParam {
   size?: number;
   keyword?: string;
   categoryId?: number;
-  status?: string;
+  catId?: number | null;
+  title?: string | null;
+  status?: string | number | null;
   [key: string]: any;
 }
 
@@ -194,6 +204,26 @@ export async function addPlan(plan: Plan): Promise<ApiResponse<Plan> | undefined
 export async function updatePlan(plan: Plan): Promise<ApiResponse<Plan> | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/plan/update`, plan);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function deletePlan(id: number | string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.delete(`${BASE_URL}/plan/${id}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function archivePlan(id: number | string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/plan/archive/${id}`);
     return res.data;
   } catch (error) {
     checkError(error);

@@ -17,14 +17,28 @@
                 <li>
                     <div class="h-[1px] bg-gray-100 my-2"></div>
                 </li>
-                <li v-for="cat in categories" :key="cat.id">
-                    <Button variant="ghost" class="w-full justify-start flex items-center text-sm cursor-pointer hover:bg-slate-100"
-                        :class="!allActive && selectedCategoryId === cat.id ? 'bg-slate-100' : ''"
-                        @click="selectCategory(cat.id)">
-                        <FolderIcon class="w-5 h-5 mr-2" />
-                        {{ cat.name }}
-                    </Button>
-                </li>
+                <!-- 分类列表 -->
+                <template v-if="categoriesLoading">
+                    <li class="flex items-center justify-center py-4">
+                        <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
+                        <span class="ml-2 text-sm text-gray-500">加载中...</span>
+                    </li>
+                </template>
+                <template v-else-if="categories.length === 0">
+                    <li class="text-center py-4">
+                        <span class="text-sm text-gray-400">暂无分类</span>
+                    </li>
+                </template>
+                <template v-else>
+                    <li v-for="cat in categories" :key="cat.id">
+                        <Button variant="ghost" class="w-full justify-start flex items-center text-sm cursor-pointer hover:bg-slate-100"
+                            :class="!allActive && selectedCategoryId === cat.id ? 'bg-slate-100' : ''"
+                            @click="selectCategory(cat.id)">
+                            <FolderIcon class="w-5 h-5 mr-2" />
+                            {{ cat.name }}
+                        </Button>
+                    </li>
+                </template>
                 <li>
                     <div class="h-[1px] bg-gray-100 my-2"></div>
                 </li>
@@ -72,7 +86,7 @@ import { Button } from '@/components/ui/button'
 import { FolderIcon, HomeIcon, CalendarCheck } from 'lucide-vue-next'
 import { EllipsisVertical, SettingsIcon, LogOutIcon } from 'lucide-vue-next'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { clearLocalInfo, logout, getUserInfo } from '@/api'
+import { clearLocalInfo, logout, getUserInfo, getCategoryList, type Category } from '@/api'
 
 const router = useRouter()
 
@@ -83,25 +97,48 @@ const emit = defineEmits<{
 // 用户信息
 const userInfo = ref<any>({})
 
+// 分类数据
+const categories = ref<Category[]>([])
+const categoriesLoading = ref(true)
+
 function emitSelectChange(menuInfo: Object) {
   emit('onSelectChange', menuInfo);
 }
 
+// 获取分类列表
+async function loadCategories() {
+  try {
+    categoriesLoading.value = true
+    const response = await getCategoryList()
+    if (response && response.code === 0 && response.data) {
+      categories.value = response.data
+      console.log('分类数据加载成功:', response.data)
+    } else {
+      console.warn('获取分类数据失败:', response?.message)
+      // 如果获取失败，使用空数组
+      categories.value = []
+    }
+  } catch (error) {
+    console.error('获取分类数据出错:', error)
+    // 出错时使用空数组
+    categories.value = []
+  } finally {
+    categoriesLoading.value = false
+  }
+}
+
 // 获取用户信息
-onMounted(() => {
-  console.log('MenuBar mounted, categories:', categories);
+onMounted(async () => {
+  console.log('MenuBar mounted');
   emitSelectChange({ mode: 'plan', categoryId: null });
   
   // 获取当前用户信息
   const currentUser = getUserInfo();
   userInfo.value = currentUser;
+  
+  // 加载分类数据
+  await loadCategories();
 })
-
-const categories = [
-  { id: 1, name: 'WorkFlow', userId: 1, ct: 1682938260015, ut: 1682938260015, isDeleted: 0 },
-  { id: 2, name: 'LiteLife', userId: 1, ct: 1682940001789, ut: 1682940001789, isDeleted: 0 },
-  { id: 3, name: 'DevSpace', userId: 1, ct: 1687423133000, ut: 1687423133000, isDeleted: 0 }
-]
 
 const allActive = ref(true)
 const selectedCategoryId = ref<number | null>(null)
