@@ -1,0 +1,288 @@
+import axios, { type AxiosResponse } from 'axios';
+import router from '../router';
+
+// 类型定义
+export interface User {
+  id?: number;
+  username?: string;
+  email?: string;
+  [key: string]: any;
+}
+
+export interface AuthForm {
+  username: string;
+  password: string;
+  captcha?: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  description?: string;
+  [key: string]: any;
+}
+
+export interface Plan {
+  id?: number;
+  title: string;
+  description?: string;
+  categoryId?: number;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+  [key: string]: any;
+}
+
+export interface Task {
+  id?: number;
+  title: string;
+  description?: string;
+  planId?: number;
+  status?: string;
+  priority?: number;
+  dueDate?: string;
+  [key: string]: any;
+}
+
+export interface QueryParam {
+  page?: number;
+  size?: number;
+  keyword?: string;
+  categoryId?: number;
+  status?: string;
+  [key: string]: any;
+}
+
+export interface EmailInfo {
+  email: string;
+  type?: string;
+}
+
+export interface ApiResponse<T = any> {
+  code: number;
+  message: string;
+  data: T;
+  success: boolean;
+}
+
+// Token 和用户信息管理
+export function setToken(token: string): void {
+  localStorage.setItem('token', token);
+  axios.defaults.headers.common['Authorization'] = getToken();
+}
+
+function getToken(): string {
+  const token = localStorage.getItem('token');
+  return token ? `Bearer ${token}` : '';
+}
+
+export function setUserInfo(user: User): void {
+  localStorage.setItem('userInfo', JSON.stringify(user));
+}
+
+export function getUserInfo(): User {
+  const userInfo = localStorage.getItem('userInfo');
+  return userInfo ? JSON.parse(userInfo) : {};
+}
+
+export function clearLocalInfo(): void {
+  localStorage.removeItem('token');
+  localStorage.removeItem('userInfo');
+}
+
+axios.defaults.headers.common['Authorization'] = getToken();
+
+const BASE_URL = 'http://localhost:8088/api/v1';
+
+function checkError(error: any): boolean {
+  console.log(error.message);
+  if (error.response) {
+    // The request was made and the server responded with a status code
+    // that falls out of the range of 2xx
+    if (error.response.status === 403) {
+      router.push({ name: 'Auth' });
+      return false;
+    }
+    console.log(error.response);
+  } else if (error.request) {
+    // The request was made but no response was received
+    // `error.request` is an instance of XMLHttpRequest in the browser 
+    // and an instance of http.ClientRequest in node.js
+    console.log(error.request);
+  } else {
+    // Something happened in setting up the request that triggered an Error
+    console.log('Error', error.message);
+  }
+  return true;
+}
+
+// Auth API
+export async function initAuth(): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/auth/init`);
+    console.log('Init res => ', res);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function authenticate(form: AuthForm): Promise<ApiResponse> {
+  try {
+    const res = await axios.post(`${BASE_URL}/auth/authenticate`, form);
+    console.log(JSON.stringify(res.data));
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    throw error; // 重新抛出错误，让调用方处理
+  }
+}
+
+export async function logout(): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/auth/logout`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+// Category API
+export async function getCategoryList(): Promise<ApiResponse<Category[]> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/category/listAll`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+// Plan API
+export async function getPlanList(queryParam: QueryParam): Promise<ApiResponse<Plan[]> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/plan/list`, queryParam);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function getPlan(id: number | string): Promise<ApiResponse<Plan> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/plan/${id}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function addPlan(plan: Plan): Promise<ApiResponse<Plan> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/plan/add`, plan);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function updatePlan(plan: Plan): Promise<ApiResponse<Plan> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/plan/update`, plan);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+// Task API
+export async function getTaskList(queryParam: QueryParam): Promise<ApiResponse<Task[]> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/list`, queryParam);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function addTask(task: Task): Promise<ApiResponse<Task> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/add`, task);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function updateTask(task: Task): Promise<ApiResponse<Task> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/update`, task);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function completeTask(taskId: number | string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/complete/${taskId}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function cancelTask(taskId: number | string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/cancel/${taskId}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+// Test API
+export async function test(): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/auth/test`);
+    if (res.status === 200) {
+      return res.data;
+    } else {
+      // 报错提示
+      console.log(res.status);
+      console.log(res);
+      return undefined;
+    }
+  } catch (error) {
+    return undefined;
+  }
+}
+
+export async function getUser(userId: number | string): Promise<ApiResponse<User> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/test/getUser/${userId}`);
+    if (res.status === 200) {
+      return res.data;
+    } else {
+      // 报错提示
+      return undefined;
+    }
+  } catch (error) {
+    return undefined;
+  }
+}
+
+export function getCaptcha(emailInfo: EmailInfo): Promise<AxiosResponse<ApiResponse>> {
+  return axios.post(`${BASE_URL}/getCaptcha`, emailInfo);
+}

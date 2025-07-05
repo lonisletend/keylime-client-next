@@ -4,8 +4,18 @@ import type { RouteRecordRaw } from 'vue-router'
 const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
+    name: 'Loading',
+    component: () => import('@/view/Loading.vue'),
+  },
+  {
+    path: '/panel',
     name: 'Panel',
     component: () => import('@/view/Panel.vue'),
+  },
+  {
+    path: '/auth',
+    name: 'Auth',
+    component: () => import('@/view/Auth.vue'),
   }
 ]
 
