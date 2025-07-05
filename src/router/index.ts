@@ -1,33 +1,17 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
 
-import Loading from "/src/components/Loading.vue";
-
-const routes = [
+const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
-    name: 'Loading',
-    component: Loading
-  },
-  {
-    path: '/auth',
-    name: 'Auth',
-    component: () => import('/src/components/Auth.vue')
-  },
-  {
-    path: '/panel',
     name: 'Panel',
-    component: () => import('/src/components/Panel.vue')
-  },
-  {
-    path: '/example',
-    name: 'Example',
-    component: () => import('/src/components/example/Example.vue')
+    component: () => import('@/view/Panel.vue'),
   }
-];
+]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes,
-});
+  routes
+})
 
-export default router;
+export default router
