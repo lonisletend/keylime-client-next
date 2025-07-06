@@ -271,6 +271,7 @@
 
 <script setup lang="ts">
 import { ref, watch, reactive, onMounted } from 'vue';
+import { toast } from 'vue-sonner';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -311,6 +312,11 @@ const props = withDefaults(defineProps<Props>(), {
   categoryId: null
 })
 
+// 定义事件
+const emit = defineEmits<{
+  selectChange: [planId: number | null]
+}>()
+
 // 搜索输入框
 const search = ref('')
 
@@ -326,10 +332,10 @@ const plans = ref<Plan[]>([])
 const plansLoading = ref(false)
 
 const tabs = [
-  { label: '全部', value: null },
-  { label: '未开始', value: 0 },
-  { label: '进行中', value: 5 },
-  { label: '已完成', value: 15 }
+  { label: '全部', value: 'all' },
+  { label: '未开始', value: '0' },
+  { label: '进行中', value: '5' },
+  { label: '已完成', value: '15' }
 ]
 
 const priorities = [
@@ -341,7 +347,7 @@ const priorities = [
 // 分类数据
 const categories = ref<Category[]>([])
 
-const selectedTab = ref<number | null>(null)
+const selectedTab = ref<string>('all')
 const selectedPlanId = ref<number | null>(null)
 
 // Dialog 表单相关变量
@@ -417,7 +423,7 @@ watch(() => props.categoryId, (newCategoryId) => {
 // 监听 selectedTab 变化
 watch(() => selectedTab.value, (newTab) => {
   console.log('状态切换:', newTab)
-  queryParam.status = newTab
+  queryParam.status = newTab === 'all' ? null : parseInt(newTab)
   refreshPlanList()
 })
 
@@ -439,6 +445,8 @@ function handleSearch() {
 
 function selectPlan(planId: number) {
   selectedPlanId.value = planId
+  // 发出选择变化事件
+  emit('selectChange', planId)
 }
 
 // 归档计划功能
@@ -451,15 +459,16 @@ async function archivePlan(planId: number) {
     const response = await apiArchivePlan(planId)
     if (response && response.code === 0) {
       console.log('计划归档成功')
+      toast.success('计划归档成功')
       // 刷新列表
       refreshPlanList()
     } else {
       console.error('归档计划失败:', response?.message)
-      alert('归档计划失败: ' + (response?.message || '未知错误'))
+      toast.error('归档计划失败: ' + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error('归档计划出错:', error)
-    alert('归档计划出错')
+    toast.error('归档计划出错')
   }
 }
 
@@ -473,15 +482,16 @@ async function deletePlan(planId: number) {
     const response = await apiDeletePlan(planId)
     if (response && response.code === 0) {
       console.log('计划删除成功')
+      toast.success('计划删除成功')
       // 刷新列表
       refreshPlanList()
     } else {
       console.error('删除计划失败:', response?.message)
-      alert('删除计划失败: ' + (response?.message || '未知错误'))
+      toast.error('删除计划失败: ' + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error('删除计划出错:', error)
-    alert('删除计划出错')
+    toast.error('删除计划出错')
   }
 }
 
@@ -497,7 +507,7 @@ function resetForm() {
   planForm.id = null
   planForm.title = ''
   planForm.description = ''
-  planForm.catId = props.categoryId
+  planForm.catId = null // 不自动设置分类，让用户手动选择
   planForm.priority = null
   planForm.expNum = null
   planForm.startTime = null
@@ -553,34 +563,37 @@ function cancelEdit() {
 
 // 保存计划
 async function savePlan() {
+  console.log('savePlan 函数被调用')
+  
   // 表单验证
   if (!planForm.title.trim()) {
-    alert('请输入计划标题')
+    toast.error('请输入计划标题') // 临时使用 alert 测试
     return
   }
 
   if (!planForm.catId) {
-    alert('请选择计划分类')
+    console.log('分类验证失败，当前 catId:', planForm.catId, 'props.categoryId:', props.categoryId)
+    toast.error('请选择计划分类') // 临时使用 alert 测试
     return
   }
 
-  if (!planForm.priority) {
-    alert('请选择优先级')
+  if (planForm.priority === null || planForm.priority === undefined) {
+    toast.error('请选择优先级')
     return
   }
 
   if (!planForm.expNum || planForm.expNum <= 0) {
-    alert('请输入有效的任务数')
+    toast.error('请输入有效的任务数')
     return
   }
 
   if (!planForm.startTime || !planForm.endTime) {
-    alert('请选择开始时间和结束时间')
+    toast.error('请选择开始时间和结束时间')
     return
   }
 
   if (planForm.startTime >= planForm.endTime) {
-    alert('结束时间必须晚于开始时间')
+    toast.error('结束时间必须晚于开始时间')
     return
   }
 
@@ -590,12 +603,10 @@ async function savePlan() {
     const planData: Plan = {
       title: planForm.title,
       description: planForm.description,
-      categoryId: planForm.catId,
+      catId: planForm.catId,
       priority: planForm.priority,
-      // 将秒级时间戳转换为毫秒级时间戳字符串（如果后端需要）
-      startTime: planForm.startTime.toString(),
-      endTime: planForm.endTime.toString(),
-      // 添加其他必要字段
+      startTime: planForm.startTime,
+      endTime: planForm.endTime,
       expNum: planForm.expNum,
     }
 
@@ -611,17 +622,18 @@ async function savePlan() {
 
     if (response && response.code === 0) {
       console.log(`计划${planForm.id ? '更新' : '创建'}成功`)
+      toast.success(`计划${planForm.id ? '更新' : '创建'}成功`)
       dialogOpen.value = false
       resetForm()
       // 刷新列表
       refreshPlanList()
     } else {
       console.error(`${planForm.id ? '更新' : '创建'}计划失败:`, response?.message)
-      alert(`${planForm.id ? '更新' : '创建'}计划失败: ` + (response?.message || '未知错误'))
+      toast.error(`${planForm.id ? '更新' : '创建'}计划失败: ` + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error(`${planForm.id ? '更新' : '创建'}计划出错:`, error)
-    alert(`${planForm.id ? '更新' : '创建'}计划出错`)
+    toast.error(`${planForm.id ? '更新' : '创建'}计划出错`)
   } finally {
     saving.value = false
   }
@@ -629,7 +641,13 @@ async function savePlan() {
 
 // 重写新增计划函数
 async function addPlan() {
+  console.log('addPlan 被调用')
+  
   resetForm()
+  // 如果有传入分类ID，预选该分类
+  if (props.categoryId) {
+    planForm.catId = props.categoryId
+  }
   dialogTitle.value = '新增计划'
   isEditing.value = false
   dialogOpen.value = true
@@ -639,7 +657,7 @@ async function addPlan() {
 async function editPlan(planId: number) {
   const plan = plans.value.find(p => p.id === planId)
   if (!plan) {
-    alert('找不到要编辑的计划')
+    toast.error('找不到要编辑的计划')
     return
   }
 

@@ -30,8 +30,8 @@ export interface Plan {
   categoryName?: string;
   startDate?: string;
   endDate?: string;
-  startTime?: string;
-  endTime?: string;
+  startTime?: number;
+  endTime?: number;
   status?: string;
   statusName?: string;
   priority?: number;
