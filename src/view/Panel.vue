@@ -11,7 +11,7 @@
                 <ResizableHandle />
                 <ResizablePanel :minSize="30" :defaultSize="55" class="flex-1 h-full bg-gray-50 min-w-0">
                     <!-- 右侧内容 -->
-                    <PlanItem />
+                    <PlanItem :planId="pageInfo.planId" />
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>
@@ -46,7 +46,7 @@ const pageInfo = reactive({
     planId: null as number | null,
 })
 
-function handleMenuChange(menuInfo: { mode: string; categoryId: number | null }) {
+function handleMenuChange(menuInfo: any) {
     console.log('MenuBar changed:', menuInfo)
     pageInfo.mode = menuInfo.mode
     pageInfo.categoryId = menuInfo.categoryId

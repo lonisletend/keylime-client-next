@@ -400,13 +400,56 @@ async function refreshPlanList() {
     if (response && response.code === 0 && response.data) {
       plans.value = response.data
       console.log('计划列表加载成功:', response.data)
+      
+      // 智能选择计划逻辑
+      if (plans.value.length > 0) {
+        let needToSelectFirst = true
+        
+        // 如果有已选中的计划，检查是否还在当前列表中
+        if (selectedPlanId.value) {
+          const currentSelectedPlan = plans.value.find(plan => plan.id === selectedPlanId.value)
+          if (currentSelectedPlan) {
+            // 当前选中的计划还在列表中，保持选中状态
+            needToSelectFirst = false
+            console.log('保持当前选中的计划:', selectedPlanId.value)
+          } else {
+            console.log('当前选中的计划不在新列表中，将选择第一个计划')
+          }
+        }
+        
+        // 需要选择第一个计划的情况：1. 没有选中计划 2. 选中的计划不在当前列表中
+        if (needToSelectFirst) {
+          const firstPlan = plans.value[0]
+          if (firstPlan.id) {
+            selectPlan(firstPlan.id)
+            console.log('自动选中第一个计划:', firstPlan.id)
+          }
+        }
+      } else {
+        // 如果计划列表为空，清除选中状态
+        if (selectedPlanId.value) {
+          selectedPlanId.value = null
+          emit('selectChange', null)
+          console.log('计划列表为空，清除选中状态')
+        }
+      }
     } else {
       console.warn('获取计划列表失败:', response?.message)
       plans.value = []
+      // 清除选中状态
+      if (selectedPlanId.value) {
+        selectedPlanId.value = null
+        emit('selectChange', null)
+      }
     }
   } catch (error) {
     console.error('获取计划列表出错:', error)
     plans.value = []
+    // 清除选中状态
+    if (selectedPlanId.value) {
+      selectedPlanId.value = null
+      emit('selectChange', null)
+    }
   } finally {
     plansLoading.value = false
   }
@@ -666,7 +709,7 @@ async function editPlan(planId: number) {
   planForm.title = plan.title
   planForm.description = plan.description || ''
   planForm.catId = plan.categoryId || plan.catId || null
-  planForm.priority = plan.priority || null
+  planForm.priority = plan.priority !== undefined ? plan.priority : null
   planForm.expNum = plan.expNum || null
 
   // 处理时间字段 - 兼容不同的时间格式

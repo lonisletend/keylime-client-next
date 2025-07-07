@@ -38,6 +38,17 @@ export interface Plan {
   complNumRatio?: number;
   currDayRatio?: number;
   countDownDay?: number;
+  currDay?: number;
+  expDay?: number;
+  expNum?: number;
+  complNum?: number;
+  catId?: number;
+  type?: number;
+  userId?: number;
+  ct?: number;
+  ut?: number;
+  dt?: number;
+  isDeleted?: number;
   [key: string]: any;
 }
 
@@ -45,10 +56,17 @@ export interface Task {
   id?: number;
   title: string;
   description?: string;
+  content?: string;
   planId?: number;
-  status?: string;
+  userId?: number;
+  status?: string | number;
   priority?: number;
   dueDate?: string;
+  complTime?: number;
+  ct?: number;
+  ut?: number;
+  isDeleted?: number;
+  scheduleTime?: number;
   [key: string]: any;
 }
 
@@ -61,6 +79,10 @@ export interface QueryParam {
   title?: string | null;
   status?: string | number | null;
   [key: string]: any;
+}
+
+export interface TaskQueryParam {
+  planId?: number | string;
 }
 
 export interface EmailInfo {
@@ -232,7 +254,7 @@ export async function archivePlan(id: number | string): Promise<ApiResponse | un
 }
 
 // Task API
-export async function getTaskList(queryParam: QueryParam): Promise<ApiResponse<Task[]> | undefined> {
+export async function getTaskList(queryParam: TaskQueryParam): Promise<ApiResponse<Task[]> | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/task/list`, queryParam);
     return res.data;
@@ -255,6 +277,16 @@ export async function addTask(task: Task): Promise<ApiResponse<Task> | undefined
 export async function updateTask(task: Task): Promise<ApiResponse<Task> | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/task/update`, task);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function scheduleTask(task: Task): Promise<ApiResponse<Task> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/schedule`, task);
     return res.data;
   } catch (error) {
     checkError(error);
