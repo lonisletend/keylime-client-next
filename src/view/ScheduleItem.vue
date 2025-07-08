@@ -3,10 +3,39 @@
     <!-- 1. 任务标题部分 -->
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-semibold text-gray-900">{{ scheduleItem.taskTitle }}</h1>
-      <Button variant="outline" @click="markAsCompleted" class="flex items-center space-x-2">
-        <Check class="w-4 h-4" />
-        <span>完成</span>
-      </Button>
+      <div class="flex items-center space-x-3">
+        <!-- 番茄钟区域 -->
+        <div class="flex items-center">
+          <!-- 番茄钟触发按钮 -->
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-8 w-8 p-0"
+            @click="togglePomodoroTimer"
+          >
+            <Clock class="w-4 h-4 text-gray-600" />
+          </Button>
+          
+          <!-- 番茄钟组件 -->
+          <Transition
+            enter-active-class="transition-all duration-300 ease-out"
+            enter-from-class="opacity-0 transform scale-95 -translate-x-2"
+            enter-to-class="opacity-100 transform scale-100 translate-x-0"
+            leave-active-class="transition-all duration-200 ease-in"
+            leave-from-class="opacity-100 transform scale-100 translate-x-0"
+            leave-to-class="opacity-0 transform scale-95 -translate-x-2"
+          >
+            <div v-show="showPomodoroTimer" class="ml-2">
+              <PomodoroTimer :default-minutes="25" />
+            </div>
+          </Transition>
+        </div>
+        
+        <Button variant="outline" @click="markAsCompleted" class="flex items-center space-x-2">
+          <Check class="w-4 h-4" />
+          <span>完成</span>
+        </Button>
+      </div>
     </div>
 
     <!-- 2. 任务信息部分 -->
@@ -50,9 +79,18 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Check } from 'lucide-vue-next'
+import { Check, Clock } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
+import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
+
+// 番茄钟显示状态
+const showPomodoroTimer = ref(false)
+
+// 切换番茄钟显示状态
+const togglePomodoroTimer = () => {
+  showPomodoroTimer.value = !showPomodoroTimer.value
+}
 
 // Mock 数据
 const scheduleItem = ref({
