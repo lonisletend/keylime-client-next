@@ -1,5 +1,23 @@
 <template>
   <div class="h-full w-full flex flex-col px-6 bg-white">
+    <!-- 加载状态 -->
+    <div v-if="loading" class="flex items-center justify-center py-8">
+      <div class="flex items-center space-x-2">
+        <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+        <span class="text-gray-600">加载任务详情中...</span>
+      </div>
+    </div>
+    
+    <!-- 错误状态 -->
+    <div v-else-if="error" class="flex items-center justify-center py-8">
+      <div class="text-center">
+        <div class="text-red-500 mb-2">{{ error }}</div>
+        <div v-if="props.taskId" class="text-gray-500 text-sm">任务ID: {{ props.taskId }}</div>
+      </div>
+    </div>
+    
+    <!-- 正常内容 -->
+    <div v-else class="h-full flex flex-col">
     <!-- 1. 任务标题部分 -->
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-semibold text-gray-900">{{ scheduleItem.taskTitle }}</h1>
@@ -59,7 +77,7 @@
         <div class="flex flex-col space-y-2">
           <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">完成时间</div>
           <div class="text-lg font-semibold text-gray-800">
-            <span v-if="scheduleItem.status === 1">{{ formatDateTime(scheduleItem.finishedTime) }}</span>
+            <span v-if="scheduleItem.status === 1 && scheduleItem.complTime">{{ formatDateTime(scheduleItem.complTime) }}</span>
             <span v-else class="text-gray-400">--</span>
           </div>
         </div>
@@ -74,40 +92,152 @@
         placeholder="请输入任务详细内容..."
       />
     </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { Check, Clock } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
 import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
+import { getTaskById } from '@/api'
+
+// 接收属性
+const props = defineProps<{
+  taskId?: number | null
+}>()
 
 // 番茄钟显示状态
 const showPomodoroTimer = ref(false)
+
+// 加载状态和错误处理
+const loading = ref(false)
+const error = ref<string | null>(null)
+
+// 组件卸载标志
+const isUnmounted = ref(false)
 
 // 切换番茄钟显示状态
 const togglePomodoroTimer = () => {
   showPomodoroTimer.value = !showPomodoroTimer.value
 }
 
-// Mock 数据
+// 默认的空任务数据
+const defaultTaskData = {
+  id: null as number | null,
+  planId: null as number | null,
+  planTitle: "",
+  taskId: null as number | null,
+  taskTitle: "请选择一个任务",
+  categoryId: null as number | null,
+  categoryName: "",
+  time: Date.now(),
+  status: 0,
+  statusName: "未选择",
+  content: "请从左侧任务列表中选择一个任务来查看详情...",
+  ct: Date.now(),
+  complTime: null as number | null
+}
+
+// 任务数据
 const scheduleItem = ref({
-  "id": 1,
-  "planId": 1,
-  "planTitle": "WMS 开发",
-  "taskId": 7,
-  "taskTitle": "单元测试",
-  "categoryId": 1,
-  "categoryName": "WorkFlow",
-  "time": 1751248800000,
-  "status": 0,
-  "statusName": "未完成",
-  "content": "# 单元测试计划\n\n## 测试范围\n- 用户模块\n- 权限模块\n- 数据验证\n\n## 测试用例\n\n1. **用户注册测试**\n   - 正常注册流程\n   - 异常数据处理\n\n2. **登录功能测试**\n   - 账号密码验证\n   - 会话管理\n\n> 注意：确保所有边界情况都被覆盖\n\n```javascript\n// 示例测试代码\ntest('用户登录', () => {\n  expect(login('admin', 'password')).toBe(true);\n});\n```\n\n- [x] 准备测试环境\n- [ ] 编写测试用例\n- [ ] 执行测试\n- [ ] 生成测试报告",
-  "ct": 1751703353395,
-  "finishedTime": 1751703353395
+  ...defaultTaskData
 })
+
+// 监听 taskId 变化
+watch(() => props.taskId, async (newTaskId) => {
+  console.log('ScheduleItem 接收到 taskId:', newTaskId)
+  
+  if (newTaskId) {
+    try {
+      loading.value = true
+      error.value = null
+      
+      console.log('开始获取任务详情, taskId:', newTaskId)
+      const response = await getTaskById(newTaskId)
+      
+      // 检查组件是否已卸载
+      if (isUnmounted.value) {
+        console.log('组件已卸载，停止更新状态')
+        return
+      }
+      
+      if (response && response.code === 0 && response.data) {
+        // 成功获取任务数据
+        const taskData = response.data
+        scheduleItem.value = {
+          id: taskData.id || newTaskId,
+          planId: taskData.planId || null,
+          planTitle: taskData.planTitle || "",
+          taskId: newTaskId,
+          taskTitle: taskData.title || `任务 ${newTaskId}`,
+          categoryId: taskData.categoryId || null,
+          categoryName: taskData.categoryName || "",
+          time: taskData.scheduleTime ? taskData.scheduleTime * 1000 : Date.now(),
+          status: typeof taskData.status === 'number' ? taskData.status : parseInt(String(taskData.status || 0)),
+          statusName: getStatusName(taskData.status),
+          content: taskData.content || "",
+          ct: taskData.ct || Date.now(),
+          complTime: taskData.complTime || null
+        }
+        
+        // 成功时清除错误状态
+        error.value = null
+        console.log('任务详情获取成功:', taskData)
+      } else {
+        // API 返回错误
+        error.value = response?.message || '获取任务详情失败'
+        console.error('获取任务详情失败:', response?.message)
+      }
+    } catch (err) {
+      // 检查组件是否已卸载
+      if (isUnmounted.value) {
+        console.log('组件已卸载，停止更新错误状态')
+        return
+      }
+      
+      error.value = '获取任务详情出错'
+      console.error('获取任务详情出错:', err)
+    } finally {
+      // 检查组件是否已卸载
+      if (!isUnmounted.value) {
+        loading.value = false
+      }
+    }
+  } else {
+    // 没有选中任务时显示默认数据
+    if (!isUnmounted.value) {
+      scheduleItem.value = { ...defaultTaskData }
+      error.value = null
+      console.log('重置为默认任务数据')
+    }
+  }
+}, { immediate: true })
+
+// 组件卸载时设置标志
+onUnmounted(() => {
+  isUnmounted.value = true
+  console.log('ScheduleItem 组件已卸载')
+})
+
+// 获取状态名称
+const getStatusName = (status: string | number | undefined): string => {
+  switch (status) {
+    case 0:
+    case '0':
+      return '未完成'
+    case 2:
+    case '2':
+      return '日程中'
+    case 5:
+    case '5':
+      return '已完成'
+    default:
+      return '未知状态'
+  }
+}
 
 // 格式化日期时间
 const formatDateTime = (timestamp: number): string => {
@@ -125,7 +255,7 @@ const markAsCompleted = () => {
   if (scheduleItem.value.status === 0) {
     scheduleItem.value.status = 1
     scheduleItem.value.statusName = "已完成"
-    scheduleItem.value.finishedTime = Date.now()
+    scheduleItem.value.complTime = Date.now()
     console.log('任务已标记为完成')
   }
 }

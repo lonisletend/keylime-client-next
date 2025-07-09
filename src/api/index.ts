@@ -57,7 +57,6 @@ export interface Task {
   title: string;
   description?: string;
   content?: string;
-  planId?: number;
   userId?: number;
   status?: string | number;
   priority?: number;
@@ -67,6 +66,10 @@ export interface Task {
   ut?: number;
   isDeleted?: number;
   scheduleTime?: number;
+  planId?: number;
+  planTitle?: string;
+  categoryId?: number;
+  categoryName?: string;
   [key: string]: any;
 }
 
@@ -82,7 +85,8 @@ export interface QueryParam {
 }
 
 export interface TaskQueryParam {
-  planId?: number | string;
+  planId?: number | null;
+  scheduleTime?: number | null;
 }
 
 export interface EmailInfo {
@@ -257,6 +261,16 @@ export async function archivePlan(id: number | string): Promise<ApiResponse | un
 export async function getTaskList(queryParam: TaskQueryParam): Promise<ApiResponse<Task[]> | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/task/list`, queryParam);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function getTaskById(taskId: number | string): Promise<ApiResponse<Task> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/task/${taskId}`);
     return res.data;
   } catch (error) {
     checkError(error);

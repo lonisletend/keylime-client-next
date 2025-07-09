@@ -227,6 +227,148 @@
           </div>
         </div>
 
+        <!-- 日程中任务列表 -->
+        <div class="space-y-3">
+          <div v-if="schedulingTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+            暂无日程中任务
+          </div>
+          <div v-else v-for="task in schedulingTaskList" :key="task.id" 
+          class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer" >
+            <div class="flex justify-center space-x-6">
+              <span class="flex items-center space-x-1 text-blue-600">
+                <CalendarClock class="w-6 h-6" />
+                <span>日程中</span>
+              </span>
+              
+              <!-- 编辑状态 -->
+              <div v-if="editingTask?.id === task.id" class="flex items-center space-x-2">
+                <Popover :open="editingTask?.id === task.id">
+                  <PopoverTrigger as-child>
+                    <span class="text-gray-600 cursor-pointer">{{ task.title }}</span>
+                  </PopoverTrigger>
+                  <PopoverContent class="w-80 p-3">
+                    <div class="space-y-2">
+                      <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
+                      <Input 
+                        v-model="editTaskTitle"
+                        placeholder="输入任务标题..." 
+                        class="focus:border-slate-200"
+                        :disabled="updatingTask"
+                        @keyup.enter="handleUpdateTask"
+                        @keyup.esc="cancelEditTask"
+                      />
+                      <div class="flex justify-end space-x-2 pt-2">
+                        <Button variant="outline" size="sm" @click="cancelEditTask">
+                          取消
+                        </Button>
+                        <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
+                          <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                          保存
+                        </Button>
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              
+              <!-- 安排日程状态 -->
+              <div v-else-if="schedulingTask?.id === task.id" class="flex items-center space-x-2">
+                <Popover :open="schedulingTask?.id === task.id">
+                  <PopoverTrigger as-child>
+                    <span class="text-blue-600 cursor-pointer">🗓️ {{ task.title }}</span>
+                  </PopoverTrigger>
+                  <PopoverContent class="w-96 p-4">
+                    <div class="space-y-4">
+                      <div class="text-lg font-semibold text-gray-800">
+                        安排日程：{{ task.title }}
+                      </div>
+                      
+                      <!-- 日期选择 -->
+                      <div class="space-y-2">
+                        <label class="text-sm font-medium text-gray-700">选择日期</label>
+                        <Calendar 
+                          v-model="scheduleDate"
+                          :min-value="today"
+                          class="rounded-md border"
+                        />
+                      </div>
+                      
+                      <!-- 时间选择 -->
+                      <div class="space-y-2">
+                        <label class="text-sm font-medium text-gray-700">选择时间</label>
+                        <Select v-model="scheduleTime">
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择时间..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem 
+                              v-for="time in timeOptions" 
+                              :key="time" 
+                              :value="time"
+                            >
+                              {{ time }}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <!-- 操作按钮 -->
+                      <div class="flex justify-end space-x-2 pt-2">
+                        <Button variant="outline" size="sm" @click="cancelScheduleTask">
+                          取消
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          @click="submitSchedule" 
+                          :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
+                        >
+                          <span v-if="submittingSchedule" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                          确认安排
+                        </Button>
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              
+              <!-- 普通显示状态 -->
+              <span v-else class="text-gray-600">{{ task.title }}</span>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
+                  <EllipsisVertical class="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem @click="editTask(task)">
+                  <CircleCheckBig class="mr-2 h-4 w-4" />
+                  已完成
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @click="editTask(task)">
+                  <LoaderCircle class="mr-2 h-4 w-4" />
+                  未完成
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @click="editTask(task)">
+                  <Edit class="mr-2 h-4 w-4" />
+                  编辑
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="assignTask(task)">
+                  <CalendarClock class="mr-2 h-4 w-4" />
+                  重新安排
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
+                  <Trash2 class="mr-2 h-4 w-4" />
+                  删除
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
         <!-- 已完成列表 -->
         <div class="space-y-3">
           <div v-if="finishedTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
@@ -364,6 +506,7 @@ const planError = ref<string | null>(null)
 
 // 任务数据
 const awaitTaskList = ref<Task[]>([])
+const schedulingTaskList = ref<Task[]>([])
 const finishedTaskList = ref<Task[]>([])
 const tasksLoading = ref(false)
 const tasksError = ref<string | null>(null)
@@ -442,20 +585,24 @@ async function fetchTaskData(planId: number) {
       
       // 根据 status 分组任务
       awaitTaskList.value = tasks.filter(task => task.status === 0)
+      schedulingTaskList.value = tasks.filter(task => task.status === 2)
       finishedTaskList.value = tasks.filter(task => task.status === 5)
       
       console.log('未完成任务:', awaitTaskList.value)
+      console.log('日程中任务:', schedulingTaskList.value)
       console.log('已完成任务:', finishedTaskList.value)
     } else {
       tasksError.value = response?.message || '获取任务数据失败'
       console.error('获取任务数据失败:', response?.message)
       awaitTaskList.value = []
+      schedulingTaskList.value = []
       finishedTaskList.value = []
     }
   } catch (error) {
     tasksError.value = '获取任务数据出错'
     console.error('获取任务数据出错:', error)
     awaitTaskList.value = []
+    schedulingTaskList.value = []
     finishedTaskList.value = []
   } finally {
     tasksLoading.value = false
@@ -632,6 +779,7 @@ watch(() => props.planId, async (newPlanId) => {
   } else {
     plan.value = null
     awaitTaskList.value = []
+    schedulingTaskList.value = []
     finishedTaskList.value = []
   }
 }, { immediate: true })

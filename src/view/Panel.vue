@@ -18,11 +18,11 @@
         <div class="flex-1 h-full bg-gray-50 flex" v-if="pageInfo.mode === 'schedule'">
             <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
                 <ResizablePanel :minSize="30" :defaultSize="40" class="h-full bg-white min-w-0">
-                    <ScheduleView />
+                    <ScheduleView @select-change="handleScheduleSelectChange" />
                 </ResizablePanel>
                 <ResizableHandle />
                 <ResizablePanel :minSize="30" :defaultSize="60" class="flex-1 h-full bg-gray-50 min-w-0">
-                    <ScheduleItem />
+                    <ScheduleItem :taskId="pageInfo.taskId" />
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>
@@ -44,6 +44,7 @@ const pageInfo = reactive({
     mode: null as string | null,
     categoryId: null as number | null,
     planId: null as number | null,
+    taskId: null as number | null,
 })
 
 function handleMenuChange(menuInfo: any) {
@@ -55,6 +56,11 @@ function handleMenuChange(menuInfo: any) {
 function handlePlanSelectChange(planId: number | null) {
     console.log('Plan selected:', planId)
     pageInfo.planId = planId
+}
+
+function handleScheduleSelectChange(taskId: number | null) {
+    console.log('Schedule task selected:', taskId)
+    pageInfo.taskId = taskId
 }
 
 </script>

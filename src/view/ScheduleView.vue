@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full w-full px-6 bg-white">
+  <div class="h-full w-full px-6 bg-white flex flex-col">
     <!-- 日期选择区域 -->
-    <div class="mb-6 flex items-center justify-center space-x-4">
+    <div class="mb-6 flex items-center justify-center space-x-4 flex-shrink-0">
       <!-- 前一天按钮 -->
       <Button variant="outline" size="icon" @click="goToPreviousDay" class="h-8 w-8">
         <ChevronLeft class="h-4 w-4" />
@@ -32,83 +32,119 @@
     </div>
 
     <!-- 分类列表区域 -->
-    <div class="mb-6">
-      <div class="flex items-center space-x-2 mb-3">
-        <Button
-          v-for="category in categoryList"
-          :key="category.id"
-          @click="toggleCategorySelection(category.id.toString())"
-          variant="outline"
-          :class="[
-            'rounded-full px-4 py-2 transition-all duration-200',
-            selectedCategoryIds.includes(category.id.toString()) 
-              ? 'bg-slate-100 border-slate-300 text-slate-700' 
-              : 'hover:bg-slate-50'
-          ]"
-        >
-          {{ category.name }}
-        </Button>
+    <div class="mb-6 flex-shrink-0">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center space-x-2">
+          <Button
+            v-for="category in categoryList"
+            :key="category.id"
+            @click="toggleCategorySelection(category.id.toString())"
+            variant="outline"
+            :class="[
+              'rounded-full px-4 py-2 transition-all duration-200',
+              selectedCategoryIds.includes(category.id.toString()) 
+                ? 'bg-slate-100 border-slate-300 text-slate-700' 
+                : 'hover:bg-slate-50'
+            ]"
+          >
+            {{ category.name }}
+          </Button>
+        </div>
+        
+        <div class="flex items-center space-x-3">
+          <!-- 加载状态提示 -->
+          <div v-if="loading" class="flex items-center">
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
+            <span class="ml-2 text-gray-600 text-sm">加载中...</span>
+          </div>
+          
+          <!-- 刷新按钮 -->
+          <Button
+            variant="outline"
+            size="icon"
+            @click="fetchTaskData"
+            :disabled="loading"
+            class="h-8 w-8"
+            title="刷新日程任务"
+          >
+            <RefreshCw :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
+          </Button>
+        </div>
       </div>
     </div>
     
     <!-- 日程任务列表 -->
-    <div class="flex-1 space-y-6">
-      <!-- 没有任务时的提示 -->
-      <div v-if="filteredScheduleTaskInfoList.length === 0" class="text-center text-gray-500 mt-10">
-        <p v-if="selectedCategoryIds.length === 0">
-          请选择分类来查看任务
-        </p>
-        <p v-else>
-          没有找到匹配所选分类的任务
-        </p>
-      </div>
-      
-      <div v-for="timeGroup in filteredScheduleTaskInfoList" :key="timeGroup.time" class="space-y-3">
-        <!-- 时间分组标题 -->
-        <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 bg-slate-500 rounded-full"></div>
-          <h3 class="text-lg font-semibold text-gray-800">{{ formatTimeShort(timeGroup.time) }}</h3>
+    <div class="flex-1 min-h-0">
+      <div class="h-full overflow-y-auto space-y-6 pr-2 pb-4">
+        <!-- 错误状态 -->
+        <div v-if="error" class="text-center py-8">
+          <div class="text-red-500 mb-2">{{ error }}</div>
+          <Button variant="outline" @click="fetchTaskData">重试</Button>
         </div>
         
-        <!-- 该时间段的任务列表 -->
-        <div class="space-y-2 ml-4">
-          <Button
-            v-for="task in timeGroup.scheduleTaskList" 
-            :key="task.id"
-            @click="toggleTaskSelection(task.id)"
-            variant="outline"
-            :class="[
-              'p-4 rounded-lg cursor-pointer transition-all duration-200 hover:shadow-md w-full justify-start text-left h-auto',
-              selectedTaskId === task.id 
-                ? 'bg-slate-100 border-slate-300 text-slate-700' 
-                : 'hover:border-gray-300'
-            ]"
-          >
-            <div class="flex items-start justify-between w-full">
-              <!-- 任务主要信息 -->
-              <div class="flex-1 text-left">
-                <h4 class="font-medium text-gray-900 mb-2">{{ task.taskTitle }}</h4>
-                <div class="flex items-center space-x-4 text-sm text-gray-500">
-                  <span class="flex items-center space-x-1">
-                    <span class="w-2 h-2 rounded-full" :class="task.categoryId === 1 ? 'bg-green-500' : task.categoryId === 2 ? 'bg-purple-500' : 'bg-orange-500'"></span>
-                    <span>{{ task.categoryName }}</span>
-                  </span>
-                  <span>{{ task.planTitle }}</span>
-                </div>
-              </div>
-              
-              <!-- 状态标识 -->
-              <div class="flex items-center space-x-2">
-                <span 
-                  class="px-2 py-1 text-xs font-medium rounded-full"
-                  :class="task.status === 1 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
-                >
-                  {{ task.statusName }}
-                </span>
-              </div>
-            </div>
-          </Button>
+        <!-- 没有任务时的提示 -->
+        <div v-else-if="!loading && filteredScheduleTaskInfoList.length === 0" class="text-center text-gray-500 py-10">
+          <div class="text-gray-400 text-sm mb-2">
+            📅
+          </div>
+          <p v-if="selectedCategoryIds.length === 0">
+            暂无日程中任务
+          </p>
+          <p v-else>
+            无所选分类的日程任务
+          </p>
         </div>
+        
+        <!-- 任务分组列表 -->
+        <template v-else>
+          <div v-for="timeGroup in filteredScheduleTaskInfoList" :key="timeGroup.scheduleTime" class="space-y-3">
+            <!-- 时间分组标题 -->
+            <div class="flex items-center space-x-2 sticky top-0 bg-white py-2 z-10">
+              <div class="w-1 h-4 rounded-sm" :class="getTimeStatusColor(timeGroup.scheduleTime)"></div>
+              <h3 class="text-lg font-semibold text-gray-800">{{ formatTimeShort(timeGroup.scheduleTime * 1000) }}</h3>
+            </div>
+          
+            <!-- 该时间段的任务列表 -->
+            <div class="space-y-2 ml-4">
+              <Button
+                v-for="task in timeGroup.scheduleTaskList" 
+                :key="task.id"
+                @click="toggleTaskSelection(task.id)"
+                variant="outline"
+                :class="[
+                  'p-4 rounded-lg cursor-pointer transition-all duration-200 hover:shadow-md w-full justify-start text-left h-auto',
+                  selectedTaskId === task.id 
+                    ? 'bg-slate-100 border-slate-300 text-slate-700' 
+                    : 'hover:border-gray-300'
+                ]"
+              >
+                <div class="flex items-start justify-between w-full">
+                  <!-- 任务主要信息 -->
+                  <div class="flex-1 text-left">
+                    <h4 class="font-medium text-gray-900 mb-2">{{ task.title }}</h4>
+                    <div class="flex items-center space-x-4 text-sm text-gray-500">
+                      <span class="flex items-center space-x-1">
+                        <span class="w-2 h-2 rounded-full" :class="task.categoryId === 1 ? 'bg-green-500' : task.categoryId === 2 ? 'bg-purple-500' : 'bg-orange-500'"></span>
+                        <span>{{ task.categoryName }}</span>
+                      </span>
+                      <span>{{ task.planTitle }}</span>
+                    </div>
+                  </div>
+                  
+                  <!-- 状态标识 -->
+                  <div class="flex items-center space-x-2">
+                    <span 
+                      class="px-2 py-1 text-xs font-medium rounded-full"
+                      :class="task.status === 1 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
+                    >
+                      {{ task.statusName }}
+                    </span>
+                  </div>
+                </div>
+              </Button>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
@@ -116,36 +152,35 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { CalendarIcon, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CalendarDate, type DateValue } from '@internationalized/date'
 
-import { formatTimeShort } from '@/utils/index';
+import { formatTimeShort } from '@/utils/index'
+import { getTaskList, type TaskQueryParam, type Task, type Category } from '@/api'
+
+// 定义事件
+const emit = defineEmits<{
+  'select-change': [taskId: number | null]
+}>()
 
 // 响应式数据
 const selectedDate = ref<Date>(new Date())
 const isPopoverOpen = ref(false)
-const selectedCategoryIds = ref<string[]>(['1', '2', '3']) // 默认选中全部分类
+const selectedCategoryIds = ref<string[]>([]) // 初始为空，从数据中动态提取
+const loading = ref(false)
+const error = ref<string | null>(null)
 
-const categoryList = ref([{"id":1,"name":"WorkFlow"},{"id":2,"name":"LiteLife"},{"id":3,"name":"DevSpace"}])
+// 从 API 获取的原始任务数据
+const taskList = ref<Task[]>([])
 
-// 日程任务
-const scheduleTaskInfoList = ref([
-  {
-    "time": 1751248800000, // 转换为毫秒时间戳
-    "scheduleTaskList": [{"id":1,"planId":1,"planTitle":"WMS 开发","taskId":7,"taskTitle":"单元测试","categoryId":1,"categoryName":"WorkFlow","time":1751248800000,"status":0, "statusName":"未完成"}]
-  },
-  {
-    "time": 1751259600000, // 转换为毫秒时间戳
-    "scheduleTaskList": [{"id":2,"planId":2,"planTitle":"6月断舍离","taskId":17,"taskTitle":"厨房清洁","categoryId":2,"categoryName":"LiteLife","time":1751259600000,"status":1, "statusName":"已完成"}]
-  },
-  {
-    "time": 1751284800000, // 转换为毫秒时间戳
-    "scheduleTaskList": [{"id":3,"planId":1,"planTitle":"Keylime 开发","taskId":27,"taskTitle":"日程视图开发","categoryId":3,"categoryName":"DevSpace","time":1751284800000,"status":0, "statusName":"未完成"}]
-  }
-])
+// 动态提取的分类列表
+const categoryList = ref<Category[]>([])
+
+// 处理后的日程任务分组数据
+const scheduleTaskInfoList = ref<any[]>([])
 
 // 已选中的任务ID（单选）
 const selectedTaskId = ref<number | null>(null)
@@ -162,6 +197,148 @@ const selectedCalendarDate = computed(() => {
   return new CalendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
 })
 
+// 获取任务数据
+const fetchTaskData = async () => {
+  try {
+    loading.value = true
+    error.value = null
+    
+    // 获取选中日期当天凌晨的时间戳（秒级）
+    const startOfDay = new Date(selectedDate.value)
+    startOfDay.setHours(0, 0, 0, 0)
+    const startTimestamp = Math.floor(startOfDay.getTime() / 1000)
+    
+    const queryParam: TaskQueryParam = {
+      scheduleTime: startTimestamp // 只传递选中日期当天凌晨的秒级时间戳
+    }
+    
+    console.log('查询参数:', queryParam)
+    
+    const response = await getTaskList(queryParam)
+    
+    if (response && response.code === 0 && response.data) {
+      taskList.value = response.data
+      console.log('任务数据获取成功:', response.data)
+      
+      // 过滤出有 scheduleTime 的任务
+      const scheduledTasks = taskList.value.filter(task => task.scheduleTime)
+      
+      // 提取分类信息
+      extractCategories(scheduledTasks)
+      
+      // 按 scheduleTime 分组任务
+      groupTasksByTime(scheduledTasks)
+      
+      // 自动选中第一个任务
+      autoSelectFirstTask()
+      
+    } else {
+      error.value = response?.message || '获取任务数据失败'
+      console.error('获取任务数据失败:', response?.message)
+      // 清空数据
+      taskList.value = []
+      categoryList.value = []
+      scheduleTaskInfoList.value = []
+      selectedCategoryIds.value = []
+    }
+  } catch (err) {
+    error.value = '获取任务数据出错'
+    console.error('获取任务数据出错:', err)
+    // 清空数据
+    taskList.value = []
+    categoryList.value = []
+    scheduleTaskInfoList.value = []
+    selectedCategoryIds.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+// 从任务列表中提取分类信息
+const extractCategories = (tasks: Task[]) => {
+  const categoryMap = new Map<number, Category>()
+  
+  tasks.forEach(task => {
+    if (task.categoryId && task.categoryName) {
+      categoryMap.set(task.categoryId, {
+        id: task.categoryId,
+        name: task.categoryName
+      })
+    }
+  })
+  
+  categoryList.value = Array.from(categoryMap.values())
+  
+  // 默认选中所有分类
+  selectedCategoryIds.value = categoryList.value.map(cat => cat.id.toString())
+  
+  console.log('提取的分类列表:', categoryList.value)
+}
+
+// 按时间分组任务
+const groupTasksByTime = (tasks: Task[]) => {
+  const timeGroupMap = new Map<number, Task[]>()
+  
+  tasks.forEach(task => {
+    if (task.scheduleTime) {
+      // 使用秒级时间戳
+      const timeKey = task.scheduleTime
+      if (!timeGroupMap.has(timeKey)) {
+        timeGroupMap.set(timeKey, [])
+      }
+      timeGroupMap.get(timeKey)!.push({
+        ...task,
+        statusName: getStatusName(task.status)
+      })
+    }
+  })
+  
+  // 按时间排序并转换为所需格式
+  scheduleTaskInfoList.value = Array.from(timeGroupMap.entries())
+    .sort(([timeA], [timeB]) => timeA - timeB)
+    .map(([scheduleTime, scheduleTaskList]) => ({
+      scheduleTime, // 保持秒级时间戳
+      scheduleTaskList
+    }))
+  
+  console.log('分组后的任务数据:', scheduleTaskInfoList.value)
+}
+
+// 获取状态名称
+const getStatusName = (status: string | number | undefined): string => {
+  switch (status) {
+    case 0:
+    case '0':
+      return '未完成'
+    case 2:
+    case '2':
+      return '日程中'
+    case 5:
+    case '5':
+      return '已完成'
+    default:
+      return '未知状态'
+  }
+}
+
+// 获取时间状态颜色
+const getTimeStatusColor = (scheduleTime: number): string => {
+  const now = new Date()
+  const currentHour = now.getHours()
+  
+  // 将秒级时间戳转换为 Date 对象
+  const taskTime = new Date(scheduleTime * 1000)
+  const taskHour = taskTime.getHours()
+  
+  if (taskHour < currentHour) {
+    return 'bg-gray-400' // 过去时间：灰色
+  } else if (taskHour === currentHour) {
+    return 'bg-orange-500' // 当前时间：橙色
+  } else {
+    return 'bg-green-500' // 未来时间：绿色
+  }
+}
+
 // 根据选中的分类过滤任务列表
 const filteredScheduleTaskInfoList = computed(() => {
   // 如果没有选中任何分类，不显示任务
@@ -172,10 +349,16 @@ const filteredScheduleTaskInfoList = computed(() => {
   // 过滤每个时间分组的任务列表
   return scheduleTaskInfoList.value.map(timeGroup => ({
     ...timeGroup,
-    scheduleTaskList: timeGroup.scheduleTaskList.filter(task => 
-      selectedCategoryIds.value.includes(task.categoryId.toString())
+    scheduleTaskList: timeGroup.scheduleTaskList.filter((task: Task) => 
+      selectedCategoryIds.value.includes(task.categoryId?.toString() || '')
     )
   })).filter(timeGroup => timeGroup.scheduleTaskList.length > 0) // 移除没有任务的时间分组
+})
+
+// 监听日期变化，重新获取任务数据
+watch(selectedDate, (newDate) => {
+  console.log('日期变化，重新获取任务数据:', newDate)
+  fetchTaskData()
 })
 
 // 监听分类选择变化
@@ -183,11 +366,13 @@ watch(selectedCategoryIds, (newIds) => {
   console.log('选中的分类ID:', newIds)
   console.log('选中的分类数量:', newIds.length)
   
-  // 重置任务选中状态
-  if (selectedTaskId.value !== null) {
-    selectedTaskId.value = null
-    console.log('已重置任务选中状态')
-  }
+  // 重置任务选中状态并自动选中第一个任务
+  selectedTaskId.value = null
+  
+  // 等待 computed 更新后再自动选择第一个任务
+  setTimeout(() => {
+    autoSelectFirstTask()
+  }, 0)
 }, { deep: true })
 
 // 监听任务选中状态变化
@@ -197,8 +382,10 @@ watch(selectedTaskId, (newId) => {
 
 // 组件挂载后的操作
 onMounted(() => {
-  console.log('CalendarView 组件已挂载')
+  console.log('ScheduleView 组件已挂载')
   console.log('当前选中日期:', selectedDate.value)
+  // 初始化加载任务数据
+  fetchTaskData()
 })
 
 // 格式化日期显示
@@ -243,14 +430,32 @@ const handleDateSelect = (dateValue: DateValue | undefined) => {
   }
 }
 
+// 自动选中第一个任务
+const autoSelectFirstTask = () => {
+  // 使用过滤后的任务列表来选择第一个任务
+  const firstTimeGroup = filteredScheduleTaskInfoList.value[0]
+  if (firstTimeGroup && firstTimeGroup.scheduleTaskList.length > 0) {
+    const firstTask = firstTimeGroup.scheduleTaskList[0]
+    selectedTaskId.value = firstTask.id
+    emit('select-change', firstTask.id)
+    console.log('自动选中第一个任务:', firstTask.id, firstTask.title)
+  } else {
+    selectedTaskId.value = null
+    emit('select-change', null)
+    console.log('没有任务可选中')
+  }
+}
+
 // 切换任务选中状态（单选）
 const toggleTaskSelection = (taskId: number) => {
   if (selectedTaskId.value === taskId) {
     // 如果当前任务已选中，则取消选中
     selectedTaskId.value = null
+    emit('select-change', null)
   } else {
     // 如果当前任务未选中，则选中该任务（取消其他任务的选中状态）
     selectedTaskId.value = taskId
+    emit('select-change', taskId)
   }
   console.log('当前已选任务ID:', selectedTaskId.value)
 }
