@@ -50,6 +50,7 @@
                 max="60"
                 class="w-16 h-6 text-xs"
                 placeholder="25"
+                @keydown.enter="setTime"
               />
               <span class="text-xs text-gray-600">分钟</span>
             </div>
@@ -216,13 +217,20 @@ const completeTimer = () => {
 // 设置时间
 const setTime = () => {
   if (inputMinutes.value && inputMinutes.value > 0) {
-    remainingTime.value = inputMinutes.value * 60
-    // 如果正在运行，需要重新开始
+    // 停止当前的计时器（如果有的话）
     if (isRunning.value) {
       stopTimer()
-      startTimer()
     }
+    
+    // 设置新的时间
+    remainingTime.value = inputMinutes.value * 60
+    
+    // 自动开始倒计时
+    startTimer()
+    
+    console.log(`设置番茄钟时间为 ${inputMinutes.value} 分钟并开始倒计时`)
   }
+  
   // 关闭设置弹窗
   isSettingsOpen.value = false
 }

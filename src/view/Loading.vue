@@ -59,12 +59,15 @@ const initializeAuth = async () => {
       console.log('认证成功:', response)
       
       // 如果返回用户信息，设置用户信息
-      if (response.data && response.data.user) {
-        setUserInfo(response.data.user)
+      if (response.data) {
+        setUserInfo(response.data)
+        // 跳转到主面板
+        router.push({ name: 'Panel' })
+      } else {
+        // 认证失败，跳转到登录页
+        console.log('认证失败，跳转到登录页')
+        router.push({ name: 'Auth' })
       }
-      
-      // 跳转到主面板
-      router.push({ name: 'Panel' })
     } else {
       // 认证失败，跳转到登录页
       console.log('认证失败，跳转到登录页')

@@ -1,15 +1,7 @@
 <template>
   <div class="h-full w-full flex flex-col px-6 bg-white">
-    <!-- 加载状态 -->
-    <div v-if="loading" class="flex items-center justify-center py-8">
-      <div class="flex items-center space-x-2">
-        <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-        <span class="text-gray-600">加载任务详情中...</span>
-      </div>
-    </div>
-    
     <!-- 错误状态 -->
-    <div v-else-if="error" class="flex items-center justify-center py-8">
+    <div v-if="error" class="flex items-center justify-center py-8">
       <div class="text-center">
         <div class="text-red-500 mb-2">{{ error }}</div>
         <div v-if="props.taskId" class="text-gray-500 text-sm">任务ID: {{ props.taskId }}</div>
@@ -22,6 +14,12 @@
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-semibold text-gray-900">{{ scheduleItem.taskTitle }}</h1>
       <div class="flex items-center space-x-3">
+        <!-- 加载状态指示器 -->
+        <div v-if="loading" class="flex items-center space-x-2">
+          <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+          <span class="text-gray-600 text-sm">加载中...</span>
+        </div>
+        
         <!-- 番茄钟区域 -->
         <div class="flex items-center">
           <!-- 番茄钟触发按钮 -->
@@ -86,7 +84,36 @@
 
     <!-- 3. 内容输入区域 -->
     <div class="flex-1 flex flex-col min-h-0">
-      <label class="text-sm font-medium text-gray-700 mb-2">任务内容</label>
+      <div class="flex items-center justify-between mb-2">
+        <label class="text-sm font-medium text-gray-700">任务内容</label>
+        <div class="flex items-center space-x-2">
+          <!-- 保存状态指示器 -->
+          <div class="flex items-center space-x-1">
+            <div 
+              class="w-2 h-2 rounded-full"
+              :class="{
+                'bg-green-500': saveStatus === 'saved',
+                'bg-orange-500': saveStatus === 'pending',
+                'bg-blue-500': saveStatus === 'saving'
+              }"
+            ></div>
+            <span class="text-xs text-gray-500">
+              {{ saveStatus === 'saved' ? '已保存' : saveStatus === 'pending' ? '待保存' : '保存中' }}
+            </span>
+          </div>
+          
+          <!-- 手动保存按钮 -->
+          <Button
+            variant="outline"
+            size="sm"
+            @click="manualSave"
+            :disabled="saveStatus === 'saving' || saveStatus === 'saved'"
+            class="h-6 px-2"
+          >
+            <Save class="w-3 h-3" />
+          </Button>
+        </div>
+      </div>
       <Editor 
         v-model="scheduleItem.content"
         placeholder="请输入任务详细内容..."
@@ -98,11 +125,11 @@
 
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from 'vue'
-import { Check, Clock } from 'lucide-vue-next'
+import { Check, Clock, Save } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
 import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
-import { getTaskById } from '@/api'
+import { getTaskById, updateTask } from '@/api'
 
 // 接收属性
 const props = defineProps<{
@@ -118,6 +145,59 @@ const error = ref<string | null>(null)
 
 // 组件卸载标志
 const isUnmounted = ref(false)
+
+// 自动保存防抖定时器
+let saveTimer: number | null = null
+
+// 保存状态管理
+const saveStatus = ref<'saved' | 'pending' | 'saving'>('saved')
+
+// 清理定时器
+const clearSaveTimer = () => {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+}
+
+// 自动保存任务内容
+const autoSaveContent = async (content: string, taskId: number) => {
+  try {
+    saveStatus.value = 'saving'
+    
+    const updateData = {
+      id: taskId,
+      title: scheduleItem.value.taskTitle || '', // 提供 title 字段
+      content: content
+    }
+    
+    const response = await updateTask(updateData)
+    
+    if (response && response.code === 0) {
+      saveStatus.value = 'saved'
+      console.log('任务内容已自动保存')
+    } else {
+      saveStatus.value = 'pending' // 保存失败，保持待保存状态
+      console.error('任务内容保存失败:', response?.message)
+    }
+  } catch (err) {
+    saveStatus.value = 'pending' // 保存失败，保持待保存状态
+    console.error('任务内容保存出错:', err)
+  }
+}
+
+// 手动保存
+const manualSave = async () => {
+  if (!scheduleItem.value.taskId || saveStatus.value === 'saving') {
+    return
+  }
+  
+  // 清除延迟保存定时器
+  clearSaveTimer()
+  
+  // 立即保存
+  await autoSaveContent(scheduleItem.value.content, scheduleItem.value.taskId)
+}
 
 // 切换番茄钟显示状态
 const togglePomodoroTimer = () => {
@@ -185,6 +265,7 @@ watch(() => props.taskId, async (newTaskId) => {
         
         // 成功时清除错误状态
         error.value = null
+        saveStatus.value = 'saved' // 重置保存状态
         console.log('任务详情获取成功:', taskData)
       } else {
         // API 返回错误
@@ -211,14 +292,42 @@ watch(() => props.taskId, async (newTaskId) => {
     if (!isUnmounted.value) {
       scheduleItem.value = { ...defaultTaskData }
       error.value = null
+      saveStatus.value = 'saved' // 重置保存状态
       console.log('重置为默认任务数据')
     }
   }
 }, { immediate: true })
 
+// 监听任务内容变化，实现自动保存
+watch(() => scheduleItem.value.content, (newContent, oldContent) => {
+  // 避免初始化时触发和相同内容的重复保存
+  if (oldContent !== undefined && newContent !== oldContent && scheduleItem.value.taskId) {
+    console.log('任务内容发生变化，准备自动保存')
+    
+    // 如果当前已经是待保存状态，忽略此次变化
+    if (saveStatus.value === 'pending') {
+      return
+    }
+    
+    // 设置为待保存状态
+    saveStatus.value = 'pending'
+    
+    // 清除之前的定时器
+    clearSaveTimer()
+    
+    // 设置新的防抖定时器，5秒后保存
+    saveTimer = setTimeout(() => {
+      if (!isUnmounted.value && scheduleItem.value.taskId && saveStatus.value === 'pending') {
+        autoSaveContent(newContent, scheduleItem.value.taskId)
+      }
+    }, 5000)
+  }
+}, { deep: true })
+
 // 组件卸载时设置标志
 onUnmounted(() => {
   isUnmounted.value = true
+  clearSaveTimer() // 清理定时器
   console.log('ScheduleItem 组件已卸载')
 })
 

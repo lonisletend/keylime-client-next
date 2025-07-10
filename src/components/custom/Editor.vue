@@ -116,7 +116,11 @@ const initVditor = async () => {
 // 监听 modelValue 变化，同步到 vditor
 watch(() => props.modelValue, (newContent) => {
   if (vditor && vditor.getValue() !== newContent) {
-    vditor.setValue(newContent)
+    try {
+      vditor.setValue(newContent)
+    } catch (error) {
+      console.warn('Vditor setValue error:', error)
+    }
   }
 }, { deep: true })
 
@@ -129,7 +133,14 @@ onMounted(async () => {
 // 组件卸载时销毁 vditor 实例
 onUnmounted(() => {
   if (vditor) {
-    vditor.destroy()
+    try {
+      // 检查 vditor 实例是否有 destroy 方法且实例有效
+      if (typeof vditor.destroy === 'function') {
+        vditor.destroy()
+      }
+    } catch (error) {
+      console.warn('Vditor destroy error:', error)
+    }
     vditor = null
   }
 })

@@ -94,7 +94,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { authenticate, setToken, setUserInfo, getUserInfo, type AuthForm } from '@/api'
+import { authenticate, setToken, setUserInfo, type AuthForm } from '@/api'
 
 const router = useRouter()
 
@@ -108,13 +108,13 @@ const errorMessage = ref('')
 
 // 检查用户是否已经登录
 onMounted(() => {
-  const userInfo = getUserInfo()
-  const token = localStorage.getItem('token')
+  // const userInfo = getUserInfo()
+  // const token = localStorage.getItem('token')
   
-  if (token && userInfo && Object.keys(userInfo).length > 0) {
-    // 用户已经登录，跳转到主页面
-    router.push({ name: 'Panel' })
-  }
+  // if (token && userInfo && Object.keys(userInfo).length > 0) {
+  //   // 用户已经登录，跳转到主页面
+  //   router.push({ name: 'Panel' })
+  // }
 })
 
 const handleLogin = async () => {
