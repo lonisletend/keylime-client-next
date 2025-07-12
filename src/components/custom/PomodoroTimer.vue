@@ -135,11 +135,12 @@ const sendNotification = (minutes: number) => {
     const randomIndex = Math.floor(Math.random() * encouragementMessages.length)
     const message = encouragementMessages[randomIndex].replace('{minutes}', minutes.toString())
     
-    new Notification('番茄钟完成！', {
+    new Notification('番茄时间完成！', {
       body: message,
-      icon: '/vite.svg', // 使用项目的图标
+      icon: '/src/assets/logo.png', // 使用项目的logo图标
       tag: 'pomodoro-timer',
       silent: false, // 允许声音提示
+      requireInteraction: true, // 通知不会自动消失，需要用户手动关闭
     })
   }
 }

@@ -449,9 +449,9 @@ const autoSelectFirstTask = () => {
 // 切换任务选中状态（单选）
 const toggleTaskSelection = (taskId: number) => {
   if (selectedTaskId.value === taskId) {
-    // 如果当前任务已选中，则取消选中
-    selectedTaskId.value = null
-    emit('select-change', null)
+    // 如果当前任务已选中，保持选中状态不变
+    console.log('任务已选中，保持选中状态:', taskId)
+    return
   } else {
     // 如果当前任务未选中，则选中该任务（取消其他任务的选中状态）
     selectedTaskId.value = taskId
@@ -484,6 +484,11 @@ const toggleCategorySelection = (categoryId: string) => {
 // 响应式数据（预留用于后续开发）
 // const currentDate = ref<Date>(new Date())
 // const events = ref<CalendarEvent[]>([])
+
+// 公开方法供父组件调用
+defineExpose({
+  refreshTasks: fetchTaskData
+})
 </script>
 
 <style scoped>

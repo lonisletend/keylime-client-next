@@ -18,11 +18,11 @@
         <div class="flex-1 h-full bg-gray-50 flex" v-if="pageInfo.mode === 'schedule'">
             <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
                 <ResizablePanel :minSize="30" :defaultSize="40" class="h-full bg-white min-w-0">
-                    <ScheduleView @select-change="handleScheduleSelectChange" />
+                    <ScheduleView ref="scheduleViewRef" @select-change="handleScheduleSelectChange" />
                 </ResizablePanel>
                 <ResizableHandle />
                 <ResizablePanel :minSize="30" :defaultSize="60" class="flex-1 h-full bg-gray-50 min-w-0">
-                    <ScheduleItem :taskId="pageInfo.taskId" />
+                    <ScheduleItem :taskId="pageInfo.taskId" @taskCompleted="handleTaskCompleted" />
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>
@@ -36,9 +36,12 @@ import PlanItem from './PlanItem.vue'
 import ScheduleView from './ScheduleView.vue'
 import ScheduleItem from './ScheduleItem.vue'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 defineProps({})
+
+// 获取 ScheduleView 组件的引用
+const scheduleViewRef = ref()
 
 const pageInfo = reactive({
     mode: null as string | null,
@@ -61,6 +64,15 @@ function handlePlanSelectChange(planId: number | null) {
 function handleScheduleSelectChange(taskId: number | null) {
     console.log('Schedule task selected:', taskId)
     pageInfo.taskId = taskId
+}
+
+// 处理任务完成事件
+function handleTaskCompleted(taskId: number) {
+    console.log('Task completed:', taskId)
+    // 刷新任务列表
+    if (scheduleViewRef.value && scheduleViewRef.value.refreshTasks) {
+        scheduleViewRef.value.refreshTasks()
+    }
 }
 
 </script>

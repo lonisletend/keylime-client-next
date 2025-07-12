@@ -147,13 +147,70 @@
                       </div>
                       
                       <!-- 日期选择 -->
-                      <div class="space-y-2">
+                      <div class="space-y-3">
                         <label class="text-sm font-medium text-gray-700">选择日期</label>
-                        <Calendar 
-                          v-model="scheduleDate"
-                          :min-value="today"
-                          class="rounded-md border"
-                        />
+                        
+                        <!-- 日期选择器 -->
+                        <div class="space-y-2">
+                          <Popover v-model:open="datePopoverOpen">
+                            <PopoverTrigger as-child>
+                              <Button 
+                                variant="outline" 
+                                class="w-full justify-start text-left font-normal"
+                                :class="!scheduleDate && 'text-muted-foreground'"
+                              >
+                                <CalendarIcon class="mr-2 h-4 w-4" />
+                                {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent class="w-auto p-0" align="start">
+                              <Calendar 
+                                v-model="scheduleDate"
+                                :min-value="today"
+                                class="rounded-md border"
+                                initial-focus
+                              />
+                              <!-- 快捷日期选择 -->
+                              <div class="p-3 border-t space-y-1">
+                                <div class="text-xs font-medium text-gray-500 mb-2">快捷选择</div>
+                                <div class="grid grid-cols-4 gap-1">
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(0)"
+                                  >
+                                    今天
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(1)"
+                                  >
+                                    明天
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(7)"
+                                  >
+                                    下周
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(30)"
+                                  >
+                                    下月
+                                  </Button>
+                                </div>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                       </div>
                       
                       <!-- 时间选择 -->
@@ -284,13 +341,70 @@
                       </div>
                       
                       <!-- 日期选择 -->
-                      <div class="space-y-2">
+                      <div class="space-y-3">
                         <label class="text-sm font-medium text-gray-700">选择日期</label>
-                        <Calendar 
-                          v-model="scheduleDate"
-                          :min-value="today"
-                          class="rounded-md border"
-                        />
+                        
+                        <!-- 日期选择器 -->
+                        <div class="space-y-2">
+                          <Popover v-model:open="datePopoverOpen">
+                            <PopoverTrigger as-child>
+                              <Button 
+                                variant="outline" 
+                                class="w-full justify-start text-left font-normal"
+                                :class="!scheduleDate && 'text-muted-foreground'"
+                              >
+                                <CalendarIcon class="mr-2 h-4 w-4" />
+                                {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent class="w-auto p-0" align="start">
+                              <Calendar 
+                                v-model="scheduleDate"
+                                :min-value="today"
+                                class="rounded-md border"
+                                initial-focus
+                              />
+                              <!-- 快捷日期选择 -->
+                              <div class="p-3 border-t space-y-1">
+                                <div class="text-xs font-medium text-gray-500 mb-2">快捷选择</div>
+                                <div class="grid grid-cols-4 gap-1">
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(0)"
+                                  >
+                                    今天
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(1)"
+                                  >
+                                    明天
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(7)"
+                                  >
+                                    下周
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    class="h-8 text-xs"
+                                    @click="selectQuickDate(30)"
+                                  >
+                                    下月
+                                  </Button>
+                                </div>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                       </div>
                       
                       <!-- 时间选择 -->
@@ -494,7 +608,8 @@ import {
   EllipsisVertical, 
   Edit, 
   CalendarClock, 
-  Trash2 
+  Trash2,
+  CalendarIcon
 } from 'lucide-vue-next';
 
 import { formatDate } from '@/utils/index';
@@ -525,6 +640,7 @@ const schedulingTask = ref<Task | null>(null)
 const scheduleDate = ref<CalendarDate>()
 const scheduleTime = ref('')
 const submittingSchedule = ref(false)
+const datePopoverOpen = ref(false)
 
 // 生成时间选项（00:00 到 23:30，每30分钟一个选项）
 const timeOptions = computed(() => {
@@ -543,6 +659,35 @@ const today = computed(() => {
   const now = new Date()
   return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 })
+
+// 格式化日程日期显示
+const formatScheduleDate = (date: CalendarDate): string => {
+  const jsDate = new Date(date.year, date.month - 1, date.day)
+  const dateStr = jsDate.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  })
+  const weekStr = jsDate.toLocaleDateString('zh-CN', {
+    weekday: 'short'
+  })
+  return `${dateStr}  ${weekStr}`
+}
+
+// 快捷日期选择
+const selectQuickDate = (daysOffset: number) => {
+  const targetDate = new Date()
+  targetDate.setDate(targetDate.getDate() + daysOffset)
+  
+  scheduleDate.value = new CalendarDate(
+    targetDate.getFullYear(),
+    targetDate.getMonth() + 1,
+    targetDate.getDate()
+  )
+  
+  // 关闭日期选择器
+  datePopoverOpen.value = false
+}
 
 // 获取计划数据的函数
 async function fetchPlanData(planId: number) {
