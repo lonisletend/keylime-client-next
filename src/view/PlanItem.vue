@@ -613,6 +613,7 @@ import {
 } from 'lucide-vue-next';
 
 import { formatDate } from '@/utils/index';
+import { toast } from 'vue-sonner';
 
 // 响应式数据
 const plan = ref<Plan | null>(null)
@@ -757,11 +758,13 @@ async function fetchTaskData(planId: number) {
 // 创建新任务的函数
 async function createTask() {
   if (!newTaskTitle.value.trim()) {
+    toast.error('请输入任务名称')
     return
   }
   
   if (!props.planId) {
     console.error('没有选中的计划')
+    toast.error('没有选中的计划')
     return
   }
 
@@ -777,15 +780,18 @@ async function createTask() {
     
     if (response && response.code === 0) {
       console.log('任务创建成功:', response.data)
+      toast.success('任务创建成功')
       // 清空输入框
       newTaskTitle.value = ''
       // 刷新任务列表
       await fetchTaskData(props.planId)
     } else {
       console.error('创建任务失败:', response?.message)
+      toast.error('创建任务失败: ' + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error('创建任务出错:', error)
+    toast.error('创建任务出错')
   } finally {
     addingTask.value = false
   }
@@ -799,11 +805,13 @@ function handleCreateTask() {
 // 更新任务的函数
 async function updateExistingTask() {
   if (!editTaskTitle.value.trim()) {
+    toast.error('请输入任务名称')
     return
   }
   
   if (!editingTask.value?.id) {
     console.error('没有要更新的任务')
+    toast.error('没有要更新的任务')
     return
   }
 
@@ -819,6 +827,7 @@ async function updateExistingTask() {
     
     if (response && response.code === 0) {
       console.log('任务更新成功:', response.data)
+      toast.success('任务更新成功')
       // 关闭编辑状态
       editingTask.value = null
       editTaskTitle.value = ''
@@ -828,9 +837,11 @@ async function updateExistingTask() {
       }
     } else {
       console.error('更新任务失败:', response?.message)
+      toast.error('更新任务失败: ' + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error('更新任务出错:', error)
+    toast.error('更新任务出错')
   } finally {
     updatingTask.value = false
   }
@@ -869,6 +880,7 @@ function cancelScheduleTask() {
 async function submitSchedule() {
   if (!schedulingTask.value?.id || !scheduleDate.value || !scheduleTime.value) {
     console.error('缺少必要的日程信息')
+    toast.error('请选择日期和时间')
     return
   }
 
@@ -897,6 +909,7 @@ async function submitSchedule() {
     
     if (response && response.code === 0) {
       console.log('任务日程安排成功:', response.data)
+      toast.success('任务日程安排成功')
       // 关闭日程安排状态
       cancelScheduleTask()
       // 刷新任务列表
@@ -905,9 +918,11 @@ async function submitSchedule() {
       }
     } else {
       console.error('安排任务日程失败:', response?.message)
+      toast.error('安排任务日程失败: ' + (response?.message || '未知错误'))
     }
   } catch (error) {
     console.error('安排任务日程出错:', error)
+    toast.error('安排任务日程出错')
   } finally {
     submittingSchedule.value = false
   }

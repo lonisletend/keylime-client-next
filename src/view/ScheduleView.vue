@@ -135,7 +135,7 @@
                   <div class="flex items-center space-x-2">
                     <span 
                       class="px-2 py-1 text-xs font-medium rounded-full"
-                      :class="task.status === 1 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
+                      :class="(task.status === 1 || task.status === 5) ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
                     >
                       {{ task.statusName }}
                     </span>
@@ -160,6 +160,7 @@ import { CalendarDate, type DateValue } from '@internationalized/date'
 
 import { formatTimeShort } from '@/utils/index'
 import { getTaskList, type TaskQueryParam, type Task, type Category } from '@/api'
+import { toast } from 'vue-sonner'
 
 // 定义事件
 const emit = defineEmits<{
@@ -235,6 +236,7 @@ const fetchTaskData = async () => {
     } else {
       error.value = response?.message || '获取任务数据失败'
       console.error('获取任务数据失败:', response?.message)
+      toast.error('获取任务数据失败: ' + (response?.message || '未知错误'))
       // 清空数据
       taskList.value = []
       categoryList.value = []
@@ -244,6 +246,7 @@ const fetchTaskData = async () => {
   } catch (err) {
     error.value = '获取任务数据出错'
     console.error('获取任务数据出错:', err)
+    toast.error('获取任务数据出错')
     // 清空数据
     taskList.value = []
     categoryList.value = []
@@ -310,6 +313,9 @@ const getStatusName = (status: string | number | undefined): string => {
     case 0:
     case '0':
       return '未完成'
+    case 1:
+    case '1':
+      return '已完成'
     case 2:
     case '2':
       return '日程中'

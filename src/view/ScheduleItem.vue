@@ -134,6 +134,7 @@ import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
 import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
 import { getTaskById, updateTask, completeTask } from '@/api'
+import { toast } from 'vue-sonner'
 
 // 接收属性
 const props = defineProps<{
@@ -185,13 +186,16 @@ const autoSaveContent = async (content: string, taskId: number) => {
     if (response && response.code === 0) {
       saveStatus.value = 'saved'
       console.log('任务内容已自动保存')
+      // toast.success('任务内容已保存')
     } else {
       saveStatus.value = 'pending' // 保存失败，保持待保存状态
       console.error('任务内容保存失败:', response?.message)
+      toast.error('任务内容保存失败: ' + (response?.message || '未知错误'))
     }
   } catch (err) {
     saveStatus.value = 'pending' // 保存失败，保持待保存状态
     console.error('任务内容保存出错:', err)
+    toast.error('任务内容保存出错')
   }
 }
 
@@ -391,16 +395,19 @@ const markAsCompleted = async () => {
         scheduleItem.value.statusName = "已完成"
         scheduleItem.value.complTime = Date.now()
         console.log('任务已标记为完成')
+        toast.success('任务已完成')
         
         // 通知父组件任务已完成
         emit('taskCompleted', scheduleItem.value.id)
       } else {
         console.error('完成任务失败:', response?.message || '未知错误')
         console.error('API响应详情:', response)
+        toast.error('完成任务失败: ' + (response?.message || '未知错误'))
         // 可以在这里添加错误提示
       }
     } catch (error) {
       console.error('完成任务时发生错误:', error)
+      toast.error('完成任务时发生错误')
       // 可以在这里添加错误提示
     } finally {
       loading.value = false
