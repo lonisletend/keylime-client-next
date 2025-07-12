@@ -119,6 +119,7 @@
         </div>
       </div>
       <Editor 
+        :key="scheduleItem.taskId || 'default'"
         v-model="scheduleItem.content"
         placeholder="请输入任务详细内容..."
       />
@@ -128,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted, nextTick } from 'vue'
 import { Check, Clock, Save } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
@@ -155,6 +156,9 @@ const error = ref<string | null>(null)
 
 // 组件卸载标志
 const isUnmounted = ref(false)
+
+// 任务数据初始化完成标志
+const isTaskDataInitialized = ref(false)
 
 // 自动保存防抖定时器
 let saveTimer: number | null = null
@@ -279,6 +283,10 @@ watch(() => props.taskId, async (newTaskId) => {
         // 成功时清除错误状态
         error.value = null
         saveStatus.value = 'saved' // 重置保存状态
+        
+        // 使用nextTick确保DOM更新后再标记初始化完成
+        await nextTick()
+        isTaskDataInitialized.value = true // 标记任务数据已初始化
         console.log('任务详情获取成功:', taskData)
       } else {
         // API 返回错误
@@ -306,6 +314,7 @@ watch(() => props.taskId, async (newTaskId) => {
       scheduleItem.value = { ...defaultTaskData }
       error.value = null
       saveStatus.value = 'saved' // 重置保存状态
+      isTaskDataInitialized.value = false // 重置初始化标志
       console.log('重置为默认任务数据')
     }
   }
@@ -314,7 +323,11 @@ watch(() => props.taskId, async (newTaskId) => {
 // 监听任务内容变化，实现自动保存
 watch(() => scheduleItem.value.content, (newContent, oldContent) => {
   // 避免初始化时触发和相同内容的重复保存
-  if (oldContent !== undefined && newContent !== oldContent && scheduleItem.value.taskId) {
+  // 只有在任务数据初始化完成后才允许自动保存
+  if (oldContent !== undefined && 
+      newContent !== oldContent && 
+      scheduleItem.value.taskId && 
+      isTaskDataInitialized.value) {
     console.log('任务内容发生变化，准备自动保存')
     
     // 如果当前已经是待保存状态，忽略此次变化
@@ -331,7 +344,9 @@ watch(() => scheduleItem.value.content, (newContent, oldContent) => {
     // 设置新的防抖定时器，5秒后保存
     saveTimer = setTimeout(() => {
       if (!isUnmounted.value && scheduleItem.value.taskId && saveStatus.value === 'pending') {
-        autoSaveContent(newContent, scheduleItem.value.taskId)
+        // 获取当前最新的内容，而不是使用闭包中的旧内容
+        const currentContent = scheduleItem.value.content
+        autoSaveContent(currentContent, scheduleItem.value.taskId)
       }
     }, 5000)
   }

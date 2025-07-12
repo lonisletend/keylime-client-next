@@ -220,7 +220,7 @@
                           <SelectTrigger>
                             <SelectValue placeholder="选择时间..." />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent class="max-h-[200px] overflow-y-auto">
                             <SelectItem 
                               v-for="time in timeOptions" 
                               :key="time" 
@@ -414,7 +414,7 @@
                           <SelectTrigger>
                             <SelectValue placeholder="选择时间..." />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent class="max-h-[200px] overflow-y-auto">
                             <SelectItem 
                               v-for="time in timeOptions" 
                               :key="time" 
@@ -690,6 +690,28 @@ const selectQuickDate = (daysOffset: number) => {
   datePopoverOpen.value = false
 }
 
+// 获取当前时间之后最接近的时间选项
+const getNextAvailableTime = (): string => {
+  const now = new Date()
+  const currentHour = now.getHours()
+  const currentMinute = now.getMinutes()
+  
+  // 将当前时间向上取整到下一个30分钟间隔
+  let nextHour = currentHour
+  let nextMinute: number
+  
+  if (currentMinute <= 0) {
+    nextMinute = 0
+  } else if (currentMinute <= 30) {
+    nextMinute = 30
+  } else {
+    nextMinute = 0
+    nextHour = (nextHour + 1) % 24
+  }
+  
+  return `${nextHour.toString().padStart(2, '0')}:${nextMinute.toString().padStart(2, '0')}`
+}
+
 // 获取计划数据的函数
 async function fetchPlanData(planId: number) {
   try {
@@ -868,7 +890,7 @@ function cancelEditTask() {
 function startScheduleTask(task: Task) {
   schedulingTask.value = task
   scheduleDate.value = undefined
-  scheduleTime.value = ''
+  scheduleTime.value = getNextAvailableTime() // 自动设置为下一个可用时间
 }
 
 function cancelScheduleTask() {
