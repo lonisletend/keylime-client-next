@@ -1,8 +1,9 @@
 <template>
-    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-        <div class="h-full bg-[#FFA62F] rounded-full" :style="{ width: expectRatio + '%' }" >
-            <div class="h-full bg-[#42B983] rounded-full" :style="{ width: actualRatio + '%' }"></div>
-        </div>
+    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden relative">
+        <!-- 预期进度（橙色背景） -->
+        <div class="absolute inset-0 h-full bg-[#FFA62F] rounded-full" :style="{ width: expectRatio + '%' }"></div>
+        <!-- 实际进度（绿色，覆盖在橙色之上） -->
+        <div class="absolute inset-0 h-full bg-[#42B983] rounded-full" :style="{ width: actualRatio + '%' }"></div>
     </div>
 </template>
 
