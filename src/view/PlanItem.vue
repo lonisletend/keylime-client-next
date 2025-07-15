@@ -169,10 +169,10 @@
                                 :min-value="today"
                                 class="rounded-md border"
                                 initial-focus
+                                v-bind="chineseLocale"
                               />
                               <!-- 快捷日期选择 -->
                               <div class="p-3 border-t space-y-1">
-                                <div class="text-xs font-medium text-gray-500 mb-2">快捷选择</div>
                                 <div class="grid grid-cols-4 gap-1">
                                   <Button 
                                     variant="ghost" 
@@ -363,6 +363,7 @@
                                 :min-value="today"
                                 class="rounded-md border"
                                 initial-focus
+                                v-bind="chineseLocale"
                               />
                               <!-- 快捷日期选择 -->
                               <div class="p-3 border-t space-y-1">
@@ -654,6 +655,12 @@ const timeOptions = computed(() => {
   }
   return options
 })
+
+// 中文本地化设置
+const chineseLocale = {
+  locale: 'zh-CN',
+  weekStartsOn: 6 as const, // 周日开始
+}
 
 // 获取今天的日期
 const today = computed(() => {
