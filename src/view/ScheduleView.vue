@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full px-4 bg-white flex flex-col">
     <!-- 日期选择区域 -->
-    <div class="mb-6 flex items-center justify-center space-x-4 flex-shrink-0">
+    <div class="mb-6 pr-4 flex items-center justify-center space-x-4 flex-shrink-0">
       <!-- 前一天按钮 -->
       <Button variant="outline" size="icon" @click="goToPreviousDay" class="h-8 w-8">
         <ChevronLeft class="h-4 w-4" />
@@ -32,7 +32,7 @@
     </div>
 
     <!-- 分类列表区域 -->
-    <div class="mb-6 flex-shrink-0">
+    <div class="mb-6 pr-4 flex-shrink-0">
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center space-x-2">
           <Button

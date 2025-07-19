@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-full w-full">
     <!-- 顶部搜索栏 -->
-    <div class="h-14 flex items-center px-4 bg-white">
+    <div class="h-14 flex items-center pl-4 pr-8 bg-white">
       <Input 
         v-model="search"
         placeholder="搜索计划..." 
@@ -10,7 +10,7 @@
       />
     </div>
     <!-- 中部tab和新增按钮 -->
-    <div class="h-12 flex items-center justify-between px-4 bg-white">
+    <div class="h-12 flex items-center justify-between pl-4 pr-8 bg-white">
       <div class="flex space-x-2">
         <Tabs v-model="selectedTab" class="w-[400px]">
           <TabsList class="bg-slate-100">

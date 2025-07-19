@@ -24,21 +24,26 @@ import 'vue-sonner/style.css'
   height: 8px;
 }
 
-/*定义滚动条轨道
-   内阴影+圆角*/
-::-webkit-scrollbar-track-piece {
-  background-color: #fff;
-  -webkit-border-radius: 0;
+/* 滚动条轨道 - 与 shadcn-vue ScrollArea 保持一致 */
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-/*定义滑块
-   内阴影+圆角*/
+/* 滚动条滑块 - 使用灰色系，与 shadcn-vue 设计保持一致 */
 ::-webkit-scrollbar-thumb {
-  background-color: #ccc;
-  height: 50px;
-  outline-offset: -2px;
-  outline: 2px solid #fff;
-  -webkit-border-radius: 4px;
-  border: 2px solid #fff;
+  background-color: #e2e8f0; /* slate-200 */
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+/* 滚动条滑块悬停效果 */
+::-webkit-scrollbar-thumb:hover {
+  background-color: #cbd5e1; /* slate-300 */
+}
+
+/* 滚动条角落 */
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 </style>
