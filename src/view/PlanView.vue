@@ -29,7 +29,7 @@
       </Button>
     </div>
     <!-- 下部计划列表 -->
-    <div class="flex-1 overflow-auto p-4 w-full">
+    <div class="flex-1 p-4 min-h-0">
       <!-- 加载状态 -->
       <div v-if="plansLoading" class="flex items-center justify-center py-8">
         <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
@@ -38,19 +38,20 @@
       <!-- 空数据状态 -->
       <div v-else-if="plans.length === 0" class="text-slate-400 text-center mt-10">暂无计划</div>
       <!-- 计划列表 -->
-      <div v-else class="w-full space-y-3">
-        <Button
-          v-for="plan in plans" 
-          :key="plan.id" 
-          variant="outline"
-          :class="[
-            'p-4 rounded-lg cursor-pointer transition-all duration-200 hover:shadow-md w-full justify-start text-left h-auto',
-            selectedPlanId === plan.id 
-              ? 'bg-slate-100 border-slate-300 text-slate-700' 
-              : 'hover:border-gray-300'
-          ]"
-          @click="plan.id && selectPlan(plan.id)"
-        >
+      <ScrollArea v-else class="h-full w-full">
+        <div class="space-y-3 pr-4">
+          <Button
+            v-for="plan in plans" 
+            :key="plan.id" 
+            variant="outline"
+            :class="[
+              'p-4 rounded-lg cursor-pointer transition-all duration-200 hover:shadow-md w-full justify-start text-left h-auto',
+              selectedPlanId === plan.id 
+                ? 'bg-slate-100 border-slate-300 text-slate-700' 
+                : 'hover:border-gray-300'
+            ]"
+            @click="plan.id && selectPlan(plan.id)"
+          >
           <div class="space-y-3 w-full">
             <!-- 计划标题行 -->
             <div class="w-full flex items-center justify-between gap-3">
@@ -122,7 +123,8 @@
             </div>
           </div>
         </Button>
-      </div>
+        </div>
+      </ScrollArea>
     </div>
 
     <!-- 计划新增/编辑对话框 -->
@@ -288,6 +290,7 @@ import { Plus, EllipsisVertical, Edit, Archive, Trash2, Play, Calendar } from 'l
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { DateValue } from '@internationalized/date';
 import { CalendarDate } from '@internationalized/date';

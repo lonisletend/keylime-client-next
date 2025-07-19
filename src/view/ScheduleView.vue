@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full w-full px-6 bg-white flex flex-col">
+  <div class="h-full w-full px-4 bg-white flex flex-col">
     <!-- 日期选择区域 -->
     <div class="mb-6 flex items-center justify-center space-x-4 flex-shrink-0">
       <!-- 前一天按钮 -->
@@ -75,37 +75,38 @@
     
     <!-- 日程任务列表 -->
     <div class="flex-1 min-h-0">
-      <div class="h-full overflow-y-auto space-y-6 pr-2 pb-4">
-        <!-- 错误状态 -->
-        <div v-if="error" class="text-center py-8">
-          <div class="text-red-500 mb-2">{{ error }}</div>
-          <Button variant="outline" @click="fetchTaskData">重试</Button>
-        </div>
-        
-        <!-- 没有任务时的提示 -->
-        <div v-else-if="!loading && filteredScheduleTaskInfoList.length === 0" class="text-center text-gray-500 py-10">
-          <div class="text-gray-400 text-sm mb-2">
-            📅
+      <ScrollArea class="h-full">
+        <div class="space-y-6 pr-4 pb-4">
+          <!-- 错误状态 -->
+          <div v-if="error" class="text-center py-8">
+            <div class="text-red-500 mb-2">{{ error }}</div>
+            <Button variant="outline" @click="fetchTaskData">重试</Button>
           </div>
-          <p v-if="selectedCategoryIds.length === 0">
-            暂无日程中任务
-          </p>
-          <p v-else>
-            无所选分类的日程任务
-          </p>
-        </div>
-        
-        <!-- 任务分组列表 -->
-        <template v-else>
-          <div v-for="timeGroup in filteredScheduleTaskInfoList" :key="timeGroup.scheduleTime" class="space-y-3">
-            <!-- 时间分组标题 -->
-            <div class="flex items-center space-x-2 sticky top-0 bg-white py-2 z-10">
-              <div class="w-1 h-4 rounded-sm" :class="getTimeStatusColor(timeGroup.scheduleTime)"></div>
-              <h3 class="text-lg font-semibold text-gray-800">{{ formatTimeShort(timeGroup.scheduleTime * 1000) }}</h3>
-            </div>
           
-            <!-- 该时间段的任务列表 -->
-            <div class="space-y-2 ml-4">
+          <!-- 没有任务时的提示 -->
+          <div v-else-if="!loading && filteredScheduleTaskInfoList.length === 0" class="text-center text-gray-500 py-10">
+            <div class="text-gray-400 text-sm mb-2">
+              📅
+            </div>
+            <p v-if="selectedCategoryIds.length === 0">
+              暂无日程中任务
+            </p>
+            <p v-else>
+              无所选分类的日程任务
+            </p>
+          </div>
+          
+          <!-- 任务分组列表 -->
+          <template v-else>
+            <div v-for="timeGroup in filteredScheduleTaskInfoList" :key="timeGroup.scheduleTime" class="space-y-3">
+              <!-- 时间分组标题 -->
+              <div class="flex items-center space-x-2 sticky top-0 bg-white py-2 z-10">
+                <div class="w-1 h-4 rounded-sm" :class="getTimeStatusColor(timeGroup.scheduleTime)"></div>
+                <h3 class="text-lg font-semibold text-gray-800">{{ formatTimeShort(timeGroup.scheduleTime * 1000) }}</h3>
+              </div>
+            
+              <!-- 该时间段的任务列表 -->
+              <div class="space-y-2 ml-4">
               <Button
                 v-for="task in timeGroup.scheduleTaskList" 
                 :key="task.id"
@@ -145,7 +146,8 @@
             </div>
           </div>
         </template>
-      </div>
+        </div>
+      </ScrollArea>
     </div>
   </div>
 </template>
@@ -156,6 +158,7 @@ import { CalendarIcon, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-n
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { CalendarDate, type DateValue } from '@internationalized/date'
 
 import { formatTimeShort } from '@/utils/index'
