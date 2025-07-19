@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full w-full px-4 py-2 space-y-6 bg-white rounded-lg overflow-hidden">
+  <div class="h-full w-full px-4 py-2 bg-white rounded-lg overflow-hidden flex flex-col">
     <!-- 加载状态 -->
     <div v-if="planLoading" class="flex items-center justify-center py-8">
       <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
@@ -19,7 +19,7 @@
     <!-- 计划详情 -->
     <template v-else>
       <!-- 计划标题部分 -->
-      <div class="flex items-center justify-between flex-col sm:flex-row sm:items-center gap-3 sm:gap-0">
+      <div class="flex items-center justify-between flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 mb-6 flex-shrink-0">
         <h1 class="text-2xl sm:text-2xl font-semibold text-gray-900 m-0">{{ plan.title }}</h1>
         <div class="space-x-2">
           <Badge variant="secondary" class="text-sm">
@@ -32,13 +32,13 @@
       </div>
 
       <!-- 计划描述部分 -->
-      <div class="px-6">
+      <div class="px-6 mb-6 flex-shrink-0">
         <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">计划描述</div>
         <div class="font-semibold text-gray-600">{{ plan.description }}</div>
       </div>
 
       <!-- 计划信息部分 -->
-      <div class="px-6">
+      <div class="px-6 mb-6 flex-shrink-0">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div class="flex flex-col space-y-2">
             <div class="text-sm font-medium text-gray-500 uppercase tracking-wide">开始时间</div>
@@ -60,14 +60,14 @@
       </div>
 
     <!-- 任务信息部分 -->
-    <div class="px-6 space-y-8">
-      <h2 class="flex justify-start items-center space-x-2 text-lg font-semibold text-gray-800 mb-2">
+    <div class="px-6 flex flex-col flex-1 min-h-0">
+      <h2 class="flex justify-start items-center space-x-2 text-lg font-semibold text-gray-800 mb-4">
         <ListTodo class="text-[#42B983]" />
         <span>任务列表</span>
       </h2>
 
       <!-- 新增任务输入框 -->
-      <div class="mb-4">
+      <div class="mb-4 flex-shrink-0 pr-4">
         <Input 
           ref="newTaskInput"
           v-model="newTaskTitle"
@@ -78,20 +78,20 @@
         />
       </div>
 
-      <div class="flex-1 overflow-auto">
-        <!-- 任务加载状态 -->
-        <div v-if="tasksLoading" class="flex items-center justify-center py-4">
-          <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
-          <span class="ml-2 text-gray-600 text-sm">加载任务中...</span>
-        </div>
+      <!-- 任务加载状态 -->
+      <div v-if="tasksLoading" class="flex items-center justify-center py-4 flex-1">
+        <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
+        <span class="ml-2 text-gray-600 text-sm">加载任务中...</span>
+      </div>
 
-        <!-- 任务错误状态 -->
-        <div v-else-if="tasksError" class="text-center py-4">
-          <div class="text-red-500 text-sm">{{ tasksError }}</div>
-        </div>
+      <!-- 任务错误状态 -->
+      <div v-else-if="tasksError" class="text-center py-4 flex-1 flex items-center justify-center">
+        <div class="text-red-500 text-sm">{{ tasksError }}</div>
+      </div>
 
-        <!-- 任务列表 -->
-        <template v-else>
+      <!-- 任务列表 -->
+      <ScrollArea v-else class="flex-1 min-h-0">
+        <div class="pr-4 space-y-6">
           <!-- 未完成列表 -->
           <div class="space-y-3 mb-3">
             <div v-if="awaitTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
@@ -560,11 +560,10 @@
               </DropdownMenu>
             </div>
           </div>
-        </template>
-      </div>
-      
+        </div>
+      </ScrollArea>
     </div>
-    </template>
+  </template>
 </div>
 </template>
 
@@ -605,6 +604,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { CalendarDate } from '@internationalized/date'
 import { 
   ListTodo, 
