@@ -129,6 +129,7 @@ export function clearLocalInfo(): void {
 axios.defaults.headers.common['Authorization'] = getToken();
 
 const BASE_URL = 'http://localhost:8088/api/v1';
+// const BASE_URL = 'https://keylime.lonestack.com:8080/api/v1';
 
 function checkError(error: any): boolean {
   console.log(error.message);

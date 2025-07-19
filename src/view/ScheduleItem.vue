@@ -12,8 +12,8 @@
     <div v-else class="h-full flex flex-col">
     <!-- 1. 任务标题部分 -->
     <div class="flex items-center justify-between mb-6">
-      <h1 class="text-2xl font-semibold text-gray-900">{{ scheduleItem.taskTitle }}</h1>
-      <div class="flex items-center space-x-3">
+      <h1 class="text-2xl font-semibold text-gray-900 flex-1 min-w-0 mr-4 truncate">{{ scheduleItem.taskTitle }}</h1>
+      <div class="flex items-center space-x-3 flex-shrink-0">
         <!-- 加载状态指示器 -->
         <div v-if="loading" class="flex items-center space-x-2">
           <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>

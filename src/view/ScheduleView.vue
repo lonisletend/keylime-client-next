@@ -120,19 +120,19 @@
               >
                 <div class="flex items-start justify-between w-full">
                   <!-- 任务主要信息 -->
-                  <div class="flex-1 text-left">
-                    <h4 class="font-medium text-gray-900 mb-2">{{ task.title }}</h4>
+                  <div class="flex-1 min-w-0 text-left mr-4">
+                    <h4 class="font-medium text-gray-900 mb-2 truncate">{{ task.title }}</h4>
                     <div class="flex items-center space-x-4 text-sm text-gray-500">
-                      <span class="flex items-center space-x-1">
+                      <span class="flex items-center space-x-1 flex-shrink-0">
                         <span class="w-2 h-2 rounded-full" :class="task.categoryId === 1 ? 'bg-green-500' : task.categoryId === 2 ? 'bg-purple-500' : 'bg-orange-500'"></span>
                         <span>{{ task.categoryName }}</span>
                       </span>
-                      <span>{{ task.planTitle }}</span>
+                      <span class="truncate">{{ task.planTitle }}</span>
                     </div>
                   </div>
                   
                   <!-- 状态标识 -->
-                  <div class="flex items-center space-x-2">
+                  <div class="flex items-center space-x-2 flex-shrink-0">
                     <span 
                       class="px-2 py-1 text-xs font-medium rounded-full"
                       :class="(task.status === 1 || task.status === 5) ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"

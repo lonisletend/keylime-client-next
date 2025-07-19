@@ -69,6 +69,7 @@
       <!-- 新增任务输入框 -->
       <div class="mb-4">
         <Input 
+          ref="newTaskInput"
           v-model="newTaskTitle"
           placeholder="输入任务名称，回车创建..." 
           class="focus:border-slate-200"
@@ -77,488 +78,491 @@
         />
       </div>
 
-      <!-- 任务加载状态 -->
-      <div v-if="tasksLoading" class="flex items-center justify-center py-4">
-        <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
-        <span class="ml-2 text-gray-600 text-sm">加载任务中...</span>
-      </div>
+      <div class="flex-1 overflow-auto">
+        <!-- 任务加载状态 -->
+        <div v-if="tasksLoading" class="flex items-center justify-center py-4">
+          <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
+          <span class="ml-2 text-gray-600 text-sm">加载任务中...</span>
+        </div>
 
-      <!-- 任务错误状态 -->
-      <div v-else-if="tasksError" class="text-center py-4">
-        <div class="text-red-500 text-sm">{{ tasksError }}</div>
-      </div>
+        <!-- 任务错误状态 -->
+        <div v-else-if="tasksError" class="text-center py-4">
+          <div class="text-red-500 text-sm">{{ tasksError }}</div>
+        </div>
 
-      <!-- 任务列表 -->
-      <template v-else>
-        <!-- 未完成列表 -->
-        <div class="space-y-3">
-          <div v-if="awaitTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
-            暂无未完成任务
-          </div>
-          <div v-else v-for="task in awaitTaskList" :key="task.id" 
-          class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer" >
-            <div class="flex justify-center space-x-6">
-              <span class="flex items-center space-x-1 text-[#FFA62F]">
-                <LoaderCircle class="w-6 h-6" />
-                <span>未完成</span>
-              </span>
-              
-              <!-- 编辑状态 -->
-              <div v-if="editingTask?.id === task.id" class="flex items-center space-x-2">
-                <Popover :open="editingTask?.id === task.id">
-                  <PopoverTrigger as-child>
-                    <span class="text-gray-600 cursor-pointer">{{ task.title }}</span>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-80 p-3">
-                    <div class="space-y-2">
-                      <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
-                      <Input 
-                        v-model="editTaskTitle"
-                        placeholder="输入任务标题..." 
-                        class="focus:border-slate-200"
-                        :disabled="updatingTask"
-                        @keyup.enter="handleUpdateTask"
-                        @keyup.esc="cancelEditTask"
-                      />
-                      <div class="flex justify-end space-x-2 pt-2">
-                        <Button variant="outline" size="sm" @click="cancelEditTask">
-                          取消
-                        </Button>
-                        <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
-                          <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
-                          保存
-                        </Button>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              
-              <!-- 安排日程状态 -->
-              <div v-else-if="schedulingTask?.id === task.id" class="flex items-center space-x-2">
-                <Popover :open="schedulingTask?.id === task.id">
-                  <PopoverTrigger as-child>
-                    <span class="text-blue-600 cursor-pointer">🗓️ {{ task.title }}</span>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-96 p-4">
-                    <div class="space-y-4">
-                      <div class="text-lg font-semibold text-gray-800">
-                        安排日程：{{ task.title }}
-                      </div>
-                      
-                      <!-- 日期选择 -->
-                      <div class="space-y-3">
-                        <label class="text-sm font-medium text-gray-700">选择日期</label>
-                        
-                        <!-- 日期选择器 -->
-                        <div class="space-y-2">
-                          <Popover v-model:open="datePopoverOpen">
-                            <PopoverTrigger as-child>
-                              <Button 
-                                variant="outline" 
-                                class="w-full justify-start text-left font-normal"
-                                :class="!scheduleDate && 'text-muted-foreground'"
-                              >
-                                <CalendarIcon class="mr-2 h-4 w-4" />
-                                {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent class="w-auto p-0" align="start">
-                              <Calendar 
-                                v-model="scheduleDate"
-                                :min-value="today"
-                                class="rounded-md border"
-                                initial-focus
-                                v-bind="chineseLocale"
-                              />
-                              <!-- 快捷日期选择 -->
-                              <div class="p-3 border-t space-y-1">
-                                <div class="grid grid-cols-4 gap-1">
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(0)"
-                                  >
-                                    今天
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(1)"
-                                  >
-                                    明天
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(7)"
-                                  >
-                                    下周
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(30)"
-                                  >
-                                    下月
-                                  </Button>
-                                </div>
-                              </div>
-                            </PopoverContent>
-                          </Popover>
+        <!-- 任务列表 -->
+        <template v-else>
+          <!-- 未完成列表 -->
+          <div class="space-y-3 mb-3">
+            <div v-if="awaitTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+              暂无未完成任务
+            </div>
+            <div v-else v-for="task in awaitTaskList" :key="task.id" 
+            class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer">
+              <div class="task-item-content">
+                <div class="task-status text-[#FFA62F]">
+                  <LoaderCircle class="w-6 h-6" />
+                  <span>未完成</span>
+                </div>
+                
+                <!-- 编辑状态 -->
+                <div v-if="editingTask?.id === task.id" class="task-title">
+                  <Popover :open="editingTask?.id === task.id">
+                    <PopoverTrigger as-child>
+                      <span class="task-title editing text-gray-600">{{ task.title }}</span>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-80 p-3">
+                      <div class="space-y-2">
+                        <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
+                        <Input 
+                          v-model="editTaskTitle"
+                          placeholder="输入任务标题..." 
+                          class="focus:border-slate-200"
+                          :disabled="updatingTask"
+                          @keyup.enter="handleUpdateTask"
+                          @keyup.esc="cancelEditTask"
+                        />
+                        <div class="flex justify-end space-x-2 pt-2">
+                          <Button variant="outline" size="sm" @click="cancelEditTask">
+                            取消
+                          </Button>
+                          <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
+                            <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                            保存
+                          </Button>
                         </div>
                       </div>
-                      
-                      <!-- 时间选择 -->
-                      <div class="space-y-2">
-                        <label class="text-sm font-medium text-gray-700">选择时间</label>
-                        <Select v-model="scheduleTime">
-                          <SelectTrigger>
-                            <SelectValue placeholder="选择时间..." />
-                          </SelectTrigger>
-                          <SelectContent class="max-h-[200px] overflow-y-auto">
-                            <SelectItem 
-                              v-for="time in timeOptions" 
-                              :key="time" 
-                              :value="time"
-                            >
-                              {{ time }}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <!-- 操作按钮 -->
-                      <div class="flex justify-end space-x-2 pt-2">
-                        <Button variant="outline" size="sm" @click="cancelScheduleTask">
-                          取消
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          @click="submitSchedule" 
-                          :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
-                        >
-                          <span v-if="submittingSchedule" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
-                          确认安排
-                        </Button>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              
-              <!-- 普通显示状态 -->
-              <span v-else class="text-gray-600">{{ task.title }}</span>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
-                  <EllipsisVertical class="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem @click="editTask(task)">
-                  <CircleCheckBig class="mr-2 h-4 w-4" />
-                  已完成
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="editTask(task)">
-                  <Edit class="mr-2 h-4 w-4" />
-                  编辑
-                </DropdownMenuItem>
-                <DropdownMenuItem @click="assignTask(task)">
-                  <CalendarClock class="mr-2 h-4 w-4" />
-                  安排日程
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
-                  <Trash2 class="mr-2 h-4 w-4" />
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-
-        <!-- 日程中任务列表 -->
-        <div class="space-y-3">
-          <div v-if="schedulingTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
-            暂无日程中任务
-          </div>
-          <div v-else v-for="task in schedulingTaskList" :key="task.id" 
-          class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer" >
-            <div class="flex justify-center space-x-6">
-              <span class="flex items-center space-x-1 text-blue-600">
-                <CalendarClock class="w-6 h-6" />
-                <span>日程中</span>
-              </span>
-              
-              <!-- 编辑状态 -->
-              <div v-if="editingTask?.id === task.id" class="flex items-center space-x-2">
-                <Popover :open="editingTask?.id === task.id">
-                  <PopoverTrigger as-child>
-                    <span class="text-gray-600 cursor-pointer">{{ task.title }}</span>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-80 p-3">
-                    <div class="space-y-2">
-                      <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
-                      <Input 
-                        v-model="editTaskTitle"
-                        placeholder="输入任务标题..." 
-                        class="focus:border-slate-200"
-                        :disabled="updatingTask"
-                        @keyup.enter="handleUpdateTask"
-                        @keyup.esc="cancelEditTask"
-                      />
-                      <div class="flex justify-end space-x-2 pt-2">
-                        <Button variant="outline" size="sm" @click="cancelEditTask">
-                          取消
-                        </Button>
-                        <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
-                          <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
-                          保存
-                        </Button>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              
-              <!-- 安排日程状态 -->
-              <div v-else-if="schedulingTask?.id === task.id" class="flex items-center space-x-2">
-                <Popover :open="schedulingTask?.id === task.id">
-                  <PopoverTrigger as-child>
-                    <span class="text-blue-600 cursor-pointer">🗓️ {{ task.title }}</span>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-96 p-4">
-                    <div class="space-y-4">
-                      <div class="text-lg font-semibold text-gray-800">
-                        安排日程：{{ task.title }}
-                      </div>
-                      
-                      <!-- 日期选择 -->
-                      <div class="space-y-3">
-                        <label class="text-sm font-medium text-gray-700">选择日期</label>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <!-- 安排日程状态 -->
+                <div v-else-if="schedulingTask?.id === task.id" class="task-title">
+                  <Popover :open="schedulingTask?.id === task.id">
+                    <PopoverTrigger as-child>
+                      <span class="task-title scheduling">🗓️ {{ task.title }}</span>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-96 p-4">
+                      <div class="space-y-4">
+                        <div class="text-lg font-semibold text-gray-800">
+                          安排日程：{{ task.title }}
+                        </div>
                         
-                        <!-- 日期选择器 -->
-                        <div class="space-y-2">
-                          <Popover v-model:open="datePopoverOpen">
-                            <PopoverTrigger as-child>
-                              <Button 
-                                variant="outline" 
-                                class="w-full justify-start text-left font-normal"
-                                :class="!scheduleDate && 'text-muted-foreground'"
-                              >
-                                <CalendarIcon class="mr-2 h-4 w-4" />
-                                {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent class="w-auto p-0" align="start">
-                              <Calendar 
-                                v-model="scheduleDate"
-                                :min-value="today"
-                                class="rounded-md border"
-                                initial-focus
-                                v-bind="chineseLocale"
-                              />
-                              <!-- 快捷日期选择 -->
-                              <div class="p-3 border-t space-y-1">
-                                <div class="text-xs font-medium text-gray-500 mb-2">快捷选择</div>
-                                <div class="grid grid-cols-4 gap-1">
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(0)"
-                                  >
-                                    今天
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(1)"
-                                  >
-                                    明天
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(7)"
-                                  >
-                                    下周
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    class="h-8 text-xs"
-                                    @click="selectQuickDate(30)"
-                                  >
-                                    下月
-                                  </Button>
+                        <!-- 日期选择 -->
+                        <div class="space-y-3">
+                          <label class="text-sm font-medium text-gray-700">选择日期</label>
+                          
+                          <!-- 日期选择器 -->
+                          <div class="space-y-2">
+                            <Popover v-model:open="datePopoverOpen">
+                              <PopoverTrigger as-child>
+                                <Button 
+                                  variant="outline" 
+                                  class="w-full justify-start text-left font-normal"
+                                  :class="!scheduleDate && 'text-muted-foreground'"
+                                >
+                                  <CalendarIcon class="mr-2 h-4 w-4" />
+                                  {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent class="w-auto p-0" align="start">
+                                <Calendar 
+                                  v-model="scheduleDate"
+                                  :min-value="today"
+                                  class="rounded-md border"
+                                  initial-focus
+                                  v-bind="chineseLocale"
+                                />
+                                <!-- 快捷日期选择 -->
+                                <div class="p-3 border-t space-y-1">
+                                  <div class="grid grid-cols-4 gap-1">
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(0)"
+                                    >
+                                      今天
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(1)"
+                                    >
+                                      明天
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(7)"
+                                    >
+                                      下周
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(30)"
+                                    >
+                                      下月
+                                    </Button>
+                                  </div>
                                 </div>
-                              </div>
-                            </PopoverContent>
-                          </Popover>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+                        
+                        <!-- 时间选择 -->
+                        <div class="space-y-2">
+                          <label class="text-sm font-medium text-gray-700">选择时间</label>
+                          <Select v-model="scheduleTime">
+                            <SelectTrigger>
+                              <SelectValue placeholder="选择时间..." />
+                            </SelectTrigger>
+                            <SelectContent class="max-h-[200px] overflow-y-auto">
+                              <SelectItem 
+                                v-for="time in timeOptions" 
+                                :key="time" 
+                                :value="time"
+                              >
+                                {{ time }}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <!-- 操作按钮 -->
+                        <div class="flex justify-end space-x-2 pt-2">
+                          <Button variant="outline" size="sm" @click="cancelScheduleTask">
+                            取消
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            @click="submitSchedule" 
+                            :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
+                          >
+                            <span v-if="submittingSchedule" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                            确认安排
+                          </Button>
                         </div>
                       </div>
-                      
-                      <!-- 时间选择 -->
-                      <div class="space-y-2">
-                        <label class="text-sm font-medium text-gray-700">选择时间</label>
-                        <Select v-model="scheduleTime">
-                          <SelectTrigger>
-                            <SelectValue placeholder="选择时间..." />
-                          </SelectTrigger>
-                          <SelectContent class="max-h-[200px] overflow-y-auto">
-                            <SelectItem 
-                              v-for="time in timeOptions" 
-                              :key="time" 
-                              :value="time"
-                            >
-                              {{ time }}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <!-- 操作按钮 -->
-                      <div class="flex justify-end space-x-2 pt-2">
-                        <Button variant="outline" size="sm" @click="cancelScheduleTask">
-                          取消
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          @click="submitSchedule" 
-                          :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
-                        >
-                          <span v-if="submittingSchedule" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
-                          确认安排
-                        </Button>
-                      </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <!-- 普通显示状态 -->
+                <span v-else class="task-title text-gray-600">{{ task.title }}</span>
               </div>
-              
-              <!-- 普通显示状态 -->
-              <span v-else class="text-gray-600">{{ task.title }}</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
+                    <EllipsisVertical class="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem @click="editTask(task)">
+                    <CircleCheckBig class="mr-2 h-4 w-4" />
+                    已完成
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="editTask(task)">
+                    <Edit class="mr-2 h-4 w-4" />
+                    编辑
+                  </DropdownMenuItem>
+                  <DropdownMenuItem @click="assignTask(task)">
+                    <CalendarClock class="mr-2 h-4 w-4" />
+                    安排日程
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
+                    <Trash2 class="mr-2 h-4 w-4" />
+                    删除
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
-                  <EllipsisVertical class="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem @click="editTask(task)">
-                  <CircleCheckBig class="mr-2 h-4 w-4" />
-                  已完成
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="editTask(task)">
-                  <LoaderCircle class="mr-2 h-4 w-4" />
-                  未完成
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="editTask(task)">
-                  <Edit class="mr-2 h-4 w-4" />
-                  编辑
-                </DropdownMenuItem>
-                <DropdownMenuItem @click="assignTask(task)">
-                  <CalendarClock class="mr-2 h-4 w-4" />
-                  重新安排
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
-                  <Trash2 class="mr-2 h-4 w-4" />
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
-        </div>
 
-        <!-- 已完成列表 -->
-        <div class="space-y-3">
-          <div v-if="finishedTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
-            暂无已完成任务
-          </div>
-          <div v-else v-for="task in finishedTaskList" :key="task.id" 
-          class="flex items-center justify-between px-4 py-2 mb-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer" >
-            <div class="flex justify-center space-x-6">
-              <span class="flex items-center space-x-1 text-[#42B983]">
-                <CircleCheckBig />
-                <span>已完成</span>
-              </span>
-              
-              <!-- 编辑状态 -->
-              <div v-if="editingTask?.id === task.id" class="flex items-center space-x-2">
-                <Popover :open="editingTask?.id === task.id">
-                  <PopoverTrigger as-child>
-                    <span class="text-gray-500 cursor-pointer">{{ task.title }}</span>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-80 p-3">
-                    <div class="space-y-2">
-                      <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
-                      <Input 
-                        v-model="editTaskTitle"
-                        placeholder="输入任务标题..." 
-                        class="focus:border-slate-200"
-                        :disabled="updatingTask"
-                        @keyup.enter="handleUpdateTask"
-                        @keyup.esc="cancelEditTask"
-                      />
-                      <div class="flex justify-end space-x-2 pt-2">
-                        <Button variant="outline" size="sm" @click="cancelEditTask">
-                          取消
-                        </Button>
-                        <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
-                          <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
-                          保存
-                        </Button>
+          <!-- 日程中任务列表 -->
+          <div class="space-y-3 mb-3">
+            <div v-if="schedulingTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+              暂无日程中任务
+            </div>
+            <div v-else v-for="task in schedulingTaskList" :key="task.id" 
+            class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer">
+              <div class="task-item-content">
+                <div class="task-status text-blue-600">
+                  <CalendarClock class="w-6 h-6" />
+                  <span>日程中</span>
+                </div>
+                
+                <!-- 编辑状态 -->
+                <div v-if="editingTask?.id === task.id" class="task-title">
+                  <Popover :open="editingTask?.id === task.id">
+                    <PopoverTrigger as-child>
+                      <span class="task-title editing text-gray-600 cursor-pointer">{{ task.title }}</span>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-80 p-3">
+                      <div class="space-y-2">
+                        <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
+                        <Input 
+                          v-model="editTaskTitle"
+                          placeholder="输入任务标题..." 
+                          class="focus:border-slate-200"
+                          :disabled="updatingTask"
+                          @keyup.enter="handleUpdateTask"
+                          @keyup.esc="cancelEditTask"
+                        />
+                        <div class="flex justify-end space-x-2 pt-2">
+                          <Button variant="outline" size="sm" @click="cancelEditTask">
+                            取消
+                          </Button>
+                          <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
+                            <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                            保存
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <!-- 安排日程状态 -->
+                <div v-else-if="schedulingTask?.id === task.id" class="task-title">
+                  <Popover :open="schedulingTask?.id === task.id">
+                    <PopoverTrigger as-child>
+                      <span class="task-title scheduling text-blue-600 cursor-pointer">🗓️ {{ task.title }}</span>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-96 p-4">
+                      <div class="space-y-4">
+                        <div class="text-lg font-semibold text-gray-800">
+                          安排日程：{{ task.title }}
+                        </div>
+                        
+                        <!-- 日期选择 -->
+                        <div class="space-y-3">
+                          <label class="text-sm font-medium text-gray-700">选择日期</label>
+                          
+                          <!-- 日期选择器 -->
+                          <div class="space-y-2">
+                            <Popover v-model:open="datePopoverOpen">
+                              <PopoverTrigger as-child>
+                                <Button 
+                                  variant="outline" 
+                                  class="w-full justify-start text-left font-normal"
+                                  :class="!scheduleDate && 'text-muted-foreground'"
+                                >
+                                  <CalendarIcon class="mr-2 h-4 w-4" />
+                                  {{ scheduleDate ? formatScheduleDate(scheduleDate) : '选择日期...' }}
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent class="w-auto p-0" align="start">
+                                <Calendar 
+                                  v-model="scheduleDate"
+                                  :min-value="today"
+                                  class="rounded-md border"
+                                  initial-focus
+                                  v-bind="chineseLocale"
+                                />
+                                <!-- 快捷日期选择 -->
+                                <div class="p-3 border-t space-y-1">
+                                  <div class="text-xs font-medium text-gray-500 mb-2">快捷选择</div>
+                                  <div class="grid grid-cols-4 gap-1">
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(0)"
+                                    >
+                                      今天
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(1)"
+                                    >
+                                      明天
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(7)"
+                                    >
+                                      下周
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      class="h-8 text-xs"
+                                      @click="selectQuickDate(30)"
+                                    >
+                                      下月
+                                    </Button>
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+                        
+                        <!-- 时间选择 -->
+                        <div class="space-y-2">
+                          <label class="text-sm font-medium text-gray-700">选择时间</label>
+                          <Select v-model="scheduleTime">
+                            <SelectTrigger>
+                              <SelectValue placeholder="选择时间..." />
+                            </SelectTrigger>
+                            <SelectContent class="max-h-[200px] overflow-y-auto">
+                              <SelectItem 
+                                v-for="time in timeOptions" 
+                                :key="time" 
+                                :value="time"
+                              >
+                                {{ time }}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <!-- 操作按钮 -->
+                        <div class="flex justify-end space-x-2 pt-2">
+                          <Button variant="outline" size="sm" @click="cancelScheduleTask">
+                            取消
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            @click="submitSchedule" 
+                            :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
+                          >
+                            <span v-if="submittingSchedule" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                            确认安排
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <!-- 普通显示状态 -->
+                <span v-else class="task-title text-gray-600">{{ task.title }}</span>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
+                    <EllipsisVertical class="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem @click="editTask(task)">
+                    <CircleCheckBig class="mr-2 h-4 w-4" />
+                    已完成
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="editTask(task)">
+                    <LoaderCircle class="mr-2 h-4 w-4" />
+                    未完成
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="editTask(task)">
+                    <Edit class="mr-2 h-4 w-4" />
+                    编辑
+                  </DropdownMenuItem>
+                  <DropdownMenuItem @click="assignTask(task)">
+                    <CalendarClock class="mr-2 h-4 w-4" />
+                    重新安排
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
+                    <Trash2 class="mr-2 h-4 w-4" />
+                    删除
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          <!-- 已完成列表 -->
+          <div class="space-y-3 mb-3">
+            <div v-if="finishedTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+              暂无已完成任务
+            </div>
+            <div v-else v-for="task in finishedTaskList" :key="task.id" 
+            class="flex items-center justify-between px-4 py-2 bg-white border border-slate-200 rounded-sm hover:bg-gray-50 hover:border-slate-300 transition-colors duration-200 cursor-pointer">
+              <div class="task-item-content">
+                <div class="task-status text-[#42B983]">
+                  <CircleCheckBig />
+                  <span>已完成</span>
+                </div>
+                
+                <!-- 编辑状态 -->
+                <div v-if="editingTask?.id === task.id" class="task-title">
+                  <Popover :open="editingTask?.id === task.id">
+                    <PopoverTrigger as-child>
+                      <span class="task-title editing text-gray-500 cursor-pointer">{{ task.title }}</span>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-80 p-3">
+                      <div class="space-y-2">
+                        <label class="text-sm font-medium text-gray-700">编辑任务标题</label>
+                        <Input 
+                          v-model="editTaskTitle"
+                          placeholder="输入任务标题..." 
+                          class="focus:border-slate-200"
+                          :disabled="updatingTask"
+                          @keyup.enter="handleUpdateTask"
+                          @keyup.esc="cancelEditTask"
+                        />
+                        <div class="flex justify-end space-x-2 pt-2">
+                          <Button variant="outline" size="sm" @click="cancelEditTask">
+                            取消
+                          </Button>
+                          <Button size="sm" @click="handleUpdateTask" :disabled="updatingTask">
+                            <span v-if="updatingTask" class="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-1"></span>
+                            保存
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <!-- 普通显示状态 -->
+                <span v-else class="task-title text-gray-500">{{ task.title }}</span>
               </div>
               
-              <!-- 普通显示状态 -->
-              <span v-else class="text-gray-500">{{ task.title }}</span>
+              <!-- 操作按钮 -->
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
+                    <EllipsisVertical class="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem @click="editTask(task)">
+                    <LoaderCircle class="mr-2 h-4 w-4" />
+                    未完成
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="editTask(task)">
+                    <Edit class="mr-2 h-4 w-4" />
+                    编辑
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
+                    <Trash2 class="mr-2 h-4 w-4" />
+                    删除
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            
-            <!-- 操作按钮 -->
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
-                  <EllipsisVertical class="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem @click="editTask(task)">
-                  <LoaderCircle class="mr-2 h-4 w-4" />
-                  未完成
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="editTask(task)">
-                  <Edit class="mr-2 h-4 w-4" />
-                  编辑
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="deleteTask(task)" class="text-red-600">
-                  <Trash2 class="mr-2 h-4 w-4" />
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
-        </div>
-      </template>
+        </template>
+      </div>
+      
     </div>
     </template>
 </div>
@@ -631,6 +635,7 @@ const tasksError = ref<string | null>(null)
 // 新增任务相关状态
 const newTaskTitle = ref('')
 const addingTask = ref(false)
+const newTaskInput = ref<InstanceType<typeof Input> | null>(null)
 
 // 编辑任务相关状态
 const editingTask = ref<Task | null>(null)
@@ -695,6 +700,16 @@ const selectQuickDate = (daysOffset: number) => {
   
   // 关闭日期选择器
   datePopoverOpen.value = false
+}
+
+// 聚焦到新任务输入框的辅助函数
+function focusNewTaskInput() {
+  setTimeout(() => {
+    const inputElement = newTaskInput.value?.$el?.querySelector('input') || newTaskInput.value?.$el
+    if (inputElement && typeof inputElement.focus === 'function') {
+      inputElement.focus()
+    }
+  }, 100)
 }
 
 // 获取当前时间之后最接近的时间选项
@@ -814,13 +829,19 @@ async function createTask() {
       newTaskTitle.value = ''
       // 刷新任务列表
       await fetchTaskData(props.planId)
+      // 重新聚焦到输入框，方便连续创建任务
+      focusNewTaskInput()
     } else {
       console.error('创建任务失败:', response?.message)
       toast.error('创建任务失败: ' + (response?.message || '未知错误'))
+      // 创建失败后也重新聚焦到输入框，方便用户修改任务名称
+      focusNewTaskInput()
     }
   } catch (error) {
     console.error('创建任务出错:', error)
     toast.error('创建任务出错')
+    // 出错时也重新聚焦到输入框，方便用户重试
+    focusNewTaskInput()
   } finally {
     addingTask.value = false
   }
@@ -990,5 +1011,36 @@ const deleteTask = (task: Task) => {
 </script>
 
 <style scoped>
-/* 如果需要自定义样式，可以在这里添加 */
+/* 任务项布局优化 */
+.task-item-content {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 1.5rem;
+}
+
+.task-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.task-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-title.editing {
+  cursor: pointer;
+}
+
+.task-title.scheduling {
+  cursor: pointer;
+  color: #2563eb;
+}
 </style>

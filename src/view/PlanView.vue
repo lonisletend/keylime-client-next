@@ -51,40 +51,43 @@
           ]"
           @click="plan.id && selectPlan(plan.id)"
         >
-          <div class="space-y-2 w-full">
-            <!-- 计划标题 -->
-            <div class="w-full flex items-center justify-between">
-              <span class="text-xl font-semibold">{{ plan.title }}</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" class="h-8 w-8 p-0 hover:bg-slate-100" @click.stop>
-                    <EllipsisVertical class="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" class="w-40">
-                  <DropdownMenuItem @click="plan.id && editPlan(plan.id)" class="cursor-pointer">
-                    <Edit class="w-4 h-4 mr-2" />
-                    编辑
-                  </DropdownMenuItem>
-                  <DropdownMenuItem @click="plan.id && archivePlan(plan.id)" class="cursor-pointer">
-                    <Archive class="w-4 h-4 mr-2" />
-                    归档
-                  </DropdownMenuItem>
-                  <DropdownMenuItem @click="plan.id && deletePlan(plan.id)" class="cursor-pointer text-red-600 focus:text-red-600">
-                    <Trash2 class="w-4 h-4 mr-2" />
-                    删除
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <!-- 计划优先级 分类 -->
-            <div class="w-full flex items-center justify-left space-x-1">
-              <Badge variant="outline" >
-                <span class="text-xs">{{ 'P' + plan.priority }}</span>
-              </Badge>
-              <Badge variant="outline">
-                <span class="text-xs">{{ plan.categoryName }}</span>
-              </Badge>
+          <div class="space-y-3 w-full">
+            <!-- 计划标题行 -->
+            <div class="w-full flex items-center justify-between gap-3">
+              <span class="text-xl font-semibold flex-1 min-w-0 truncate">{{ plan.title }}</span>
+              <div class="flex items-center space-x-2 flex-shrink-0">
+                <!-- 计划优先级和分类 -->
+                <div class="flex items-center space-x-1">
+                  <Badge variant="outline">
+                    <span class="text-xs">{{ plan.categoryName }}</span>
+                  </Badge>
+                  <Badge variant="outline">
+                    <span class="text-xs">{{ 'P' + plan.priority }}</span>
+                  </Badge>
+                </div>
+                <!-- 操作菜单 -->
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" class="h-8 w-8 p-0 hover:bg-slate-100" @click.stop>
+                      <EllipsisVertical class="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" class="w-40">
+                    <DropdownMenuItem @click="plan.id && editPlan(plan.id)" class="cursor-pointer">
+                      <Edit class="w-4 h-4 mr-2" />
+                      编辑
+                    </DropdownMenuItem>
+                    <DropdownMenuItem @click="plan.id && archivePlan(plan.id)" class="cursor-pointer">
+                      <Archive class="w-4 h-4 mr-2" />
+                      归档
+                    </DropdownMenuItem>
+                    <DropdownMenuItem @click="plan.id && deletePlan(plan.id)" class="cursor-pointer text-red-600 focus:text-red-600">
+                      <Trash2 class="w-4 h-4 mr-2" />
+                      删除
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <!-- 计划进度信息 -->
             <div class="w-full flex items-center justify-between">

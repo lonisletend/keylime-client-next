@@ -1,9 +1,9 @@
 <template>
-    <div class="w-full h-screen overflow-auto bg-white p-5 flex">
-        <div class="w-[280px] h-full bg-white">
+    <div class="w-full h-screen overflow-hidden bg-white p-5 flex min-w-0">
+        <div class="w-[280px] h-full bg-white flex-shrink-0">
             <MenuBar @onSelectChange="handleMenuChange" />
         </div>
-        <div class="flex-1 h-full bg-gray-50 flex" v-if="pageInfo.mode === 'plan'">
+        <div class="flex-1 h-full bg-gray-50 flex min-w-0" v-if="pageInfo.mode === 'plan'">
             <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
                 <ResizablePanel :minSize="30" :defaultSize="45" class="h-full bg-white min-w-0">
                     <PlanView v-model:categoryId="pageInfo.categoryId" @select-change="handlePlanSelectChange" />
@@ -15,7 +15,7 @@
                 </ResizablePanel>
             </ResizablePanelGroup>
         </div>
-        <div class="flex-1 h-full bg-gray-50 flex" v-if="pageInfo.mode === 'schedule'">
+        <div class="flex-1 h-full bg-gray-50 flex min-w-0" v-if="pageInfo.mode === 'schedule'">
             <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
                 <ResizablePanel :minSize="30" :defaultSize="40" class="h-full bg-white min-w-0">
                     <ScheduleView ref="scheduleViewRef" @select-change="handleScheduleSelectChange" />
