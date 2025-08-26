@@ -19,7 +19,7 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/view/PlanModeView.vue'),
       },
       {
-        path: '/schedule/:taskId?',
+        path: '/schedule/:scheduleTime?/:taskId?',
         name: 'ScheduleMode',
         component: () => import('@/view/ScheduleModeView.vue'),
       }

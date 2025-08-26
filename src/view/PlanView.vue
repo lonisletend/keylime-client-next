@@ -312,10 +312,12 @@ import {
 // 定义 props 和 emits
 interface Props {
   categoryId?: number | null
+  initialPlanId?: number | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  categoryId: null
+  categoryId: null,
+  initialPlanId: null
 })
 
 // 定义事件
@@ -411,8 +413,19 @@ async function refreshPlanList() {
       if (plans.value.length > 0) {
         let needToSelectFirst = true
         
-        // 如果有已选中的计划，检查是否还在当前列表中
-        if (selectedPlanId.value) {
+        // 如果有指定的 initialPlanId，优先选中该计划
+        if (props.initialPlanId) {
+          const targetPlan = plans.value.find(plan => plan.id === props.initialPlanId)
+          if (targetPlan) {
+            selectPlan(props.initialPlanId)
+            console.log('选中指定计划:', props.initialPlanId, targetPlan.title)
+            needToSelectFirst = false
+          } else {
+            console.log('未找到指定计划ID:', props.initialPlanId, '将选择第一个计划')
+          }
+        }
+        // 如果没有指定 initialPlanId，检查是否有已选中的计划
+        else if (selectedPlanId.value) {
           const currentSelectedPlan = plans.value.find(plan => plan.id === selectedPlanId.value)
           if (currentSelectedPlan) {
             // 当前选中的计划还在列表中，保持选中状态
@@ -423,7 +436,7 @@ async function refreshPlanList() {
           }
         }
         
-        // 需要选择第一个计划的情况：1. 没有选中计划 2. 选中的计划不在当前列表中
+        // 需要选择第一个计划的情况：1. 没有指定计划且没有选中计划 2. 指定/选中的计划不在当前列表中
         if (needToSelectFirst) {
           const firstPlan = plans.value[0]
           if (firstPlan.id) {
@@ -476,6 +489,14 @@ watch(() => selectedTab.value, (newTab) => {
   refreshPlanList()
 })
 
+// 监听 initialPlanId 变化
+watch(() => props.initialPlanId, (newPlanId) => {
+  if (newPlanId && plans.value.length > 0) {
+    console.log('收到新的 planId:', newPlanId)
+    selectPlanById(newPlanId)
+  }
+}, { immediate: false })
+
 // 组件挂载时初始化
 onMounted(() => {
   // 初始化查询参数
@@ -496,6 +517,22 @@ function selectPlan(planId: number) {
   selectedPlanId.value = planId
   // 发出选择变化事件
   emit('selectChange', planId)
+}
+
+// 根据 planId 选中指定计划
+function selectPlanById(planId: number) {
+  const plan = plans.value.find(p => p.id === planId)
+  if (plan) {
+    selectPlan(planId)
+    console.log('选中指定计划:', planId, plan.title)
+  } else {
+    console.log('未找到指定计划ID:', planId)
+    // 如果没找到指定计划，则回退到选中第一个计划
+    if (plans.value.length > 0 && plans.value[0].id) {
+      selectPlan(plans.value[0].id)
+      console.log('回退到第一个计划:', plans.value[0].id)
+    }
+  }
 }
 
 // 归档计划功能

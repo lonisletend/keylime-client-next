@@ -168,7 +168,6 @@
                               <PopoverContent class="w-auto p-0" align="start">
                                 <Calendar 
                                   v-model="scheduleDate"
-                                  :min-value="today"
                                   class="rounded-md border"
                                   initial-focus
                                   v-bind="chineseLocale"
@@ -362,7 +361,6 @@
                               <PopoverContent class="w-auto p-0" align="start">
                                 <Calendar 
                                   v-model="scheduleDate"
-                                  :min-value="today"
                                   class="rounded-md border"
                                   initial-focus
                                   v-bind="chineseLocale"
@@ -468,6 +466,11 @@
                     未完成
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="viewSchedule(task)">
+                    <Eye class="mr-2 h-4 w-4" />
+                    查看日程
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem @click="editTask(task)">
                     <Edit class="mr-2 h-4 w-4" />
                     编辑
@@ -547,6 +550,11 @@
                     未完成
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="viewSchedule(task)">
+                    <Eye class="mr-2 h-4 w-4" />
+                    查看日程
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem @click="editTask(task)">
                     <Edit class="mr-2 h-4 w-4" />
                     编辑
@@ -569,7 +577,10 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
+
+const router = useRouter()
 
 // 定义 props
 interface Props {
@@ -614,7 +625,8 @@ import {
   Edit, 
   CalendarClock, 
   Trash2,
-  CalendarIcon
+  CalendarIcon,
+  Eye
 } from 'lucide-vue-next';
 
 import { formatDate } from '@/utils/index';
@@ -666,12 +678,6 @@ const chineseLocale = {
   locale: 'zh-CN',
   weekStartsOn: 6 as const, // 周日开始
 }
-
-// 获取今天的日期
-const today = computed(() => {
-  const now = new Date()
-  return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
-})
 
 // 格式化日程日期显示
 const formatScheduleDate = (date: CalendarDate): string => {
@@ -732,6 +738,12 @@ const getNextAvailableTime = (): string => {
   }
   
   return `${nextHour.toString().padStart(2, '0')}:${nextMinute.toString().padStart(2, '0')}`
+}
+
+// 获取今天的日期
+const getTodayDate = (): CalendarDate => {
+  const now = new Date()
+  return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
 // 获取计划数据的函数
@@ -917,7 +929,7 @@ function cancelEditTask() {
 // 安排日程相关函数
 function startScheduleTask(task: Task) {
   schedulingTask.value = task
-  scheduleDate.value = undefined
+  scheduleDate.value = getTodayDate() // 自动设置为今天
   scheduleTime.value = getNextAvailableTime() // 自动设置为下一个可用时间
 }
 
@@ -975,6 +987,23 @@ async function submitSchedule() {
     toast.error('安排任务日程出错')
   } finally {
     submittingSchedule.value = false
+  }
+}
+
+// 查看日程 - 跳转到日程视图
+function viewSchedule(task: Task) {
+  if (task.scheduleTime && task.id) {
+    console.log('查看任务日程:', task)
+    // 将 scheduleTime 传递给日程视图
+    router.push({
+      name: 'ScheduleMode',
+      params: {
+        scheduleTime: task.scheduleTime.toString(),
+        taskId: task.id.toString()
+      }
+    })
+  } else {
+    toast.error('该任务尚未安排日程或缺少任务ID')
   }
 }
 

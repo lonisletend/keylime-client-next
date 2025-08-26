@@ -165,13 +165,28 @@ import { formatTimeShort } from '@/utils/index'
 import { getTaskList, type TaskQueryParam, type Task, type Category } from '@/api'
 import { toast } from 'vue-sonner'
 
+// 定义 props
+interface Props {
+  initialScheduleTime?: number | null
+  initialTaskId?: number | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  initialScheduleTime: null,
+  initialTaskId: null
+})
+
 // 定义事件
 const emit = defineEmits<{
   'select-change': [taskId: number | null]
 }>()
 
 // 响应式数据
-const selectedDate = ref<Date>(new Date())
+const selectedDate = ref<Date>(
+  props.initialScheduleTime 
+    ? new Date(props.initialScheduleTime * 1000) 
+    : new Date()
+)
 const isPopoverOpen = ref(false)
 const selectedCategoryIds = ref<string[]>([]) // 初始为空，从数据中动态提取
 const loading = ref(false)
@@ -233,8 +248,14 @@ const fetchTaskData = async () => {
       // 按 scheduleTime 分组任务
       groupTasksByTime(scheduledTasks)
       
-      // 自动选中第一个任务
-      autoSelectFirstTask()
+      // 如果有指定的 taskId，则选中该任务；否则自动选中第一个任务
+      if (props.initialTaskId) {
+        // 尝试选中指定的任务
+        selectTaskById(props.initialTaskId)
+      } else {
+        // 自动选中第一个任务
+        autoSelectFirstTask()
+      }
       
     } else {
       error.value = response?.message || '获取任务数据失败'
@@ -364,6 +385,22 @@ const filteredScheduleTaskInfoList = computed(() => {
   })).filter(timeGroup => timeGroup.scheduleTaskList.length > 0) // 移除没有任务的时间分组
 })
 
+// 监听 props 变化，更新日期
+watch(() => props.initialScheduleTime, (newScheduleTime) => {
+  if (newScheduleTime) {
+    console.log('收到新的 scheduleTime:', newScheduleTime)
+    selectedDate.value = new Date(newScheduleTime * 1000)
+  }
+}, { immediate: false })
+
+// 监听 props.initialTaskId 变化
+watch(() => props.initialTaskId, (newTaskId) => {
+  if (newTaskId) {
+    console.log('收到新的 taskId:', newTaskId)
+    selectTaskById(newTaskId)
+  }
+}, { immediate: false })
+
 // 监听日期变化，重新获取任务数据
 watch(selectedDate, (newDate) => {
   console.log('日期变化，重新获取任务数据:', newDate)
@@ -375,12 +412,17 @@ watch(selectedCategoryIds, (newIds) => {
   console.log('选中的分类ID:', newIds)
   console.log('选中的分类数量:', newIds.length)
   
-  // 重置任务选中状态并自动选中第一个任务
+  // 重置任务选中状态
   selectedTaskId.value = null
   
-  // 等待 computed 更新后再自动选择第一个任务
+  // 等待 computed 更新后再选择任务
   setTimeout(() => {
-    autoSelectFirstTask()
+    // 如果有指定的 taskId，则优先选中该任务；否则自动选中第一个任务
+    if (props.initialTaskId) {
+      selectTaskById(props.initialTaskId)
+    } else {
+      autoSelectFirstTask()
+    }
   }, 0)
 }, { deep: true })
 
@@ -452,6 +494,28 @@ const autoSelectFirstTask = () => {
     selectedTaskId.value = null
     emit('select-change', null)
     console.log('没有任务可选中')
+  }
+}
+
+// 根据 taskId 选中指定任务
+const selectTaskById = (taskId: number) => {
+  // 在所有任务中查找指定 ID 的任务
+  let found = false
+  for (const timeGroup of scheduleTaskInfoList.value) {
+    const task = timeGroup.scheduleTaskList.find((t: Task) => t.id === taskId)
+    if (task) {
+      selectedTaskId.value = taskId
+      emit('select-change', taskId)
+      console.log('选中指定任务:', taskId, task.title)
+      found = true
+      break
+    }
+  }
+  
+  if (!found) {
+    console.log('未找到指定任务ID:', taskId, '自动选中第一个任务')
+    // 如果没找到指定任务，则回退到选中第一个任务
+    autoSelectFirstTask()
   }
 }
 

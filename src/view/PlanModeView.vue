@@ -2,7 +2,9 @@
     <div class="flex-1 h-full bg-gray-50 flex min-w-0">
         <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
             <ResizablePanel :minSize="30" :defaultSize="45" class="h-full bg-white min-w-0">
-                <PlanView v-model:categoryId="categoryId" @select-change="handlePlanSelectChange" />
+                <PlanView v-model:categoryId="categoryId" 
+                    :initial-plan-id="planId"
+                    @select-change="handlePlanSelectChange" />
             </ResizablePanel>
             <ResizableHandle />
             <ResizablePanel :minSize="30" :defaultSize="55" class="flex-1 h-full bg-gray-50 min-w-0">

@@ -164,7 +164,15 @@ function selectCategory(id: number) {
 }
 
 function selectSchedule() {
-  router.push({ name: 'ScheduleMode' })
+  // 获取当天凌晨的时间戳（秒级）
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const todayTimestamp = Math.floor(today.getTime() / 1000)
+  
+  router.push({ 
+    name: 'ScheduleMode',
+    params: { scheduleTime: todayTimestamp.toString() }
+  })
 }
 
 // 退出功能
