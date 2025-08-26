@@ -94,7 +94,7 @@
         <div class="pr-4 space-y-6">
           <!-- 未完成列表 -->
           <div class="space-y-3 mb-3">
-            <div v-if="awaitTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+            <div v-if="awaitTaskList.length === 0" class="text-center py-1 text-gray-500 text-sm">
               暂无未完成任务
             </div>
             <div v-else v-for="task in awaitTaskList" :key="task.id" 
@@ -288,7 +288,7 @@
 
           <!-- 日程中任务列表 -->
           <div class="space-y-3 mb-3">
-            <div v-if="schedulingTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+            <div v-if="schedulingTaskList.length === 0" class="text-center py-1 text-gray-500 text-sm">
               暂无日程中任务
             </div>
             <div v-else v-for="task in schedulingTaskList" :key="task.id" 
@@ -488,7 +488,7 @@
 
           <!-- 已完成列表 -->
           <div class="space-y-3 mb-3">
-            <div v-if="finishedTaskList.length === 0" class="text-center py-4 text-gray-500 text-sm">
+            <div v-if="finishedTaskList.length === 0" class="text-center py-1 text-gray-500 text-sm">
               暂无已完成任务
             </div>
             <div v-else v-for="task in finishedTaskList" :key="task.id" 

@@ -80,8 +80,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, defineEmits, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { FolderIcon, HomeIcon, CalendarCheck } from 'lucide-vue-next'
 import { EllipsisVertical, SettingsIcon, LogOutIcon } from 'lucide-vue-next'
@@ -89,10 +89,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { clearLocalInfo, logout, getUserInfo, getCategoryList, type Category } from '@/api'
 
 const router = useRouter()
-
-const emit = defineEmits<{
-  (e: 'onSelectChange', menuInfo: Object): void
-}>()
+const route = useRoute()
 
 // 用户信息
 const userInfo = ref<any>({})
@@ -101,9 +98,20 @@ const userInfo = ref<any>({})
 const categories = ref<Category[]>([])
 const categoriesLoading = ref(true)
 
-function emitSelectChange(menuInfo: Object) {
-  emit('onSelectChange', menuInfo);
-}
+// 计算当前激活状态
+const allActive = computed(() => {
+    return route.name === 'PlanMode' && !route.params.categoryId
+})
+
+const selectedCategoryId = computed(() => {
+    return route.name === 'PlanMode' && route.params.categoryId 
+        ? Number(route.params.categoryId) 
+        : null
+})
+
+const scheduleActive = computed(() => {
+    return route.name === 'ScheduleMode'
+})
 
 // 获取分类列表
 async function loadCategories() {
@@ -130,7 +138,6 @@ async function loadCategories() {
 // 获取用户信息
 onMounted(async () => {
   console.log('MenuBar mounted');
-  emitSelectChange({ mode: 'plan', categoryId: null });
   
   // 获取当前用户信息
   const currentUser = getUserInfo();
@@ -138,31 +145,26 @@ onMounted(async () => {
   
   // 加载分类数据
   await loadCategories();
+  
+  // 如果当前路由不是计划或日程模式，默认导航到全部计划
+  if (route.name === 'Panel' || (!route.name?.toString().includes('Mode'))) {
+    router.replace({ name: 'PlanMode' })
+  }
 })
 
-const allActive = ref(true)
-const selectedCategoryId = ref<number | null>(null)
-const scheduleActive = ref(false)
-
 function selectAll() {
-  allActive.value = true
-  selectedCategoryId.value = null
-  scheduleActive.value = false
-  emitSelectChange({ mode: 'plan', categoryId: null })
+  router.push({ name: 'PlanMode' })
 }
 
 function selectCategory(id: number) {
-  allActive.value = false
-  selectedCategoryId.value = id
-  scheduleActive.value = false
-  emitSelectChange({ mode: 'plan', categoryId: id })
+  router.push({ 
+    name: 'PlanMode', 
+    params: { categoryId: id.toString() } 
+  })
 }
 
 function selectSchedule() {
-  allActive.value = false
-  selectedCategoryId.value = null
-  scheduleActive.value = true
-  emitSelectChange({ mode: 'schedule', categoryId: null })
+  router.push({ name: 'ScheduleMode' })
 }
 
 // 退出功能

@@ -11,6 +11,19 @@ const routes: Array<RouteRecordRaw> = [
     path: '/panel',
     name: 'Panel',
     component: () => import('@/view/Panel.vue'),
+    redirect: '/plan',
+    children: [
+      {
+        path: '/plan/:categoryId?/:planId?',
+        name: 'PlanMode',
+        component: () => import('@/view/PlanModeView.vue'),
+      },
+      {
+        path: '/schedule/:taskId?',
+        name: 'ScheduleMode',
+        component: () => import('@/view/ScheduleModeView.vue'),
+      }
+    ]
   },
   {
     path: '/auth',
