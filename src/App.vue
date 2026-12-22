@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
+import { useLayoutMode } from '@/composables/useLayoutMode'
+
+const { isMobile } = useLayoutMode()
 </script>
 
 <template>
-  <div class="w-full h-full bg-white app-font">
+  <div class="w-full h-dvh overflow-hidden bg-white app-font">
     <router-view />
-    <Toaster 
-      position="top-right" 
+    <Toaster
+      :position="isMobile ? 'top-center' : 'top-right'"
       :rich-colors="true"
-      :close-button="true"
+      :close-button="!isMobile"
     />
   </div>
 </template>

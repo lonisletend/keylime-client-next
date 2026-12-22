@@ -128,26 +128,29 @@ export function clearLocalInfo(): void {
 
 axios.defaults.headers.common['Authorization'] = getToken();
 
-const BASE_URL = 'http://localhost:8088/api/v1';
-// const BASE_URL = 'https://keylime.lonestack.com:8080/api/v1';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 function checkError(error: any): boolean {
   console.log(error.message);
   if (error.response) {
-    // The request was made and the server responded with a status code
-    // that falls out of the range of 2xx
-    if (error.response.status === 403) {
-      router.push({ name: 'Auth' });
+    const status = error.response.status;
+    if (status === 401 || status === 403) {
+      const currentRoute = router.currentRoute.value;
+      clearLocalInfo();
+      if (currentRoute.name !== 'Auth' && currentRoute.name !== 'Loading') {
+        router.push({
+          name: 'Auth',
+          query: currentRoute.fullPath && currentRoute.fullPath !== '/'
+            ? { redirect: currentRoute.fullPath }
+            : undefined,
+        });
+      }
       return false;
     }
     console.log(error.response);
   } else if (error.request) {
-    // The request was made but no response was received
-    // `error.request` is an instance of XMLHttpRequest in the browser 
-    // and an instance of http.ClientRequest in node.js
     console.log(error.request);
   } else {
-    // Something happened in setting up the request that triggered an Error
     console.log('Error', error.message);
   }
   return true;
@@ -322,6 +325,16 @@ export async function completeTask(taskId: number | string): Promise<ApiResponse
 export async function cancelTask(taskId: number | string): Promise<ApiResponse | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/task/cancel/${taskId}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function deleteTask(taskId: number | string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/delete`, { id: Number(taskId) });
     return res.data;
   } catch (error) {
     checkError(error);

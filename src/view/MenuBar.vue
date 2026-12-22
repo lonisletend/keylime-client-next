@@ -1,153 +1,205 @@
 <template>
-    <div class="w-full h-full flex flex-col">
-        <div class="h-[60px] flex items-center justify-center">
-            <img src="@/assets/logo.png" alt="Logo" class="h-8">
-            <span class="ml-2 text-2xl">Keylime</span>
-        </div>
-        <div class="flex-1 bg-white overflow-auto">
-            <!-- 分类列表 -->
-            <ul class="p-4 space-y-2">
-                <li>
-                    <Button variant="ghost" class="w-full justify-start flex items-center text-sm cursor-pointer hover:bg-slate-100"
-                        :class="allActive ? 'bg-slate-100' : ''" @click="selectAll">
-                        <HomeIcon class="w-5 h-5 mr-2" />
-                        全部计划
-                    </Button>
-                </li>
-                <li>
-                    <div class="h-[1px] bg-gray-100 my-2"></div>
-                </li>
-                <!-- 分类列表 -->
-                <template v-if="categoriesLoading">
-                    <li class="flex items-center justify-center py-4">
-                        <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"></div>
-                        <span class="ml-2 text-sm text-gray-500">加载中...</span>
-                    </li>
-                </template>
-                <template v-else-if="categories.length === 0">
-                    <li class="text-center py-4">
-                        <span class="text-sm text-gray-400">暂无分类</span>
-                    </li>
-                </template>
-                <template v-else>
-                    <li v-for="cat in categories" :key="cat.id">
-                        <Button variant="ghost" class="w-full justify-start flex items-center text-sm cursor-pointer hover:bg-slate-100"
-                            :class="!allActive && selectedCategoryId === cat.id ? 'bg-slate-100' : ''"
-                            @click="selectCategory(cat.id)">
-                            <FolderIcon class="w-5 h-5 mr-2" />
-                            {{ cat.name }}
-                        </Button>
-                    </li>
-                </template>
-                <li>
-                    <div class="h-[1px] bg-gray-100 my-2"></div>
-                </li>
-                <li>
-                    <Button variant="ghost" class="mt-4 w-full justify-start flex items-center text-sm cursor-pointer hover:bg-slate-100"
-                        :class="scheduleActive ? 'bg-slate-100' : ''"
-                        @click="selectSchedule">
-                        <CalendarCheck class="w-5 h-5 mr-2" />
-                        日程视图
-                    </Button>
-                </li>
-            </ul>
-        </div>
-        <div class="h-[120px] flex items-center justify-center">
-            <div class="flex items-center w-full max-w-xs p-4 bg-white rounded-lg ">
-                <img :src="userInfo.gravatar"
-                    class="w-8 h-8 rounded-full border mr-3 cursor-pointer" alt="avatar" />
-                <div class="flex-1">
-                    <div class="font-semibold text-xl">{{ userInfo.username }}</div>
-                </div>
-                <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                        <Button variant="ghost" size="icon" class="ml-2">
-                            <EllipsisVertical class="w-5 h-5" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-36">
-                        <DropdownMenuItem>
-                            <SettingsIcon class="w-4 h-4 mr-2" /> 设置
-                        </DropdownMenuItem>
-                        <DropdownMenuItem @click="handleLogout">
-                            <LogOutIcon class="w-4 h-4 mr-2" /> 退出
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-        </div>
+  <div class="w-full h-full flex flex-col bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <!-- 顶部 Logo 与折叠按钮 -->
+    <div
+      class="h-[56px] flex items-center flex-shrink-0 border-b border-slate-100"
+      :class="props.collapsed ? 'justify-center px-2' : 'justify-between px-4'"
+    >
+      <div v-if="!props.collapsed" class="flex items-center min-w-0">
+        <img src="@/assets/logo.png" alt="Logo" class="h-7 w-7 flex-shrink-0" />
+        <span class="ml-2 text-xl font-semibold text-slate-900 truncate">Keylime</span>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 text-slate-500 hover:text-slate-900 flex-shrink-0"
+        :title="props.collapsed ? '展开侧边栏' : '收起侧边栏'"
+        @click="toggleSidebar"
+      >
+        <PanelLeftOpen v-if="props.collapsed" class="w-4 h-4" />
+        <PanelLeftClose v-else class="w-4 h-4" />
+      </Button>
     </div>
+
+    <!-- 分类与模式导航 -->
+    <div class="flex-1 overflow-y-auto overflow-x-hidden">
+      <ul :class="props.collapsed ? 'p-2 space-y-2' : 'p-3 space-y-1.5'">
+        <li>
+          <Button
+            variant="ghost"
+            :class="[
+              'w-full cursor-pointer hover:bg-slate-100',
+              props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
+              allActive ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+            ]"
+            title="全部计划"
+            @click="selectAll"
+          >
+            <HomeIcon :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
+            <span v-if="!props.collapsed" class="truncate">全部计划</span>
+          </Button>
+        </li>
+
+        <li>
+          <div class="h-[1px] bg-slate-100 my-2" />
+        </li>
+
+        <template v-if="categoriesLoading">
+          <li class="flex items-center justify-center py-4">
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-400" />
+            <span v-if="!props.collapsed" class="ml-2 text-xs text-slate-500">加载中...</span>
+          </li>
+        </template>
+        <template v-else-if="categories.length === 0">
+          <li v-if="!props.collapsed" class="text-center py-3">
+            <span class="text-xs text-slate-400">暂无分类</span>
+          </li>
+        </template>
+        <template v-else>
+          <li v-for="cat in categories" :key="cat.id">
+            <Button
+              variant="ghost"
+              :class="[
+                'w-full cursor-pointer hover:bg-slate-100',
+                props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
+                selectedCategoryId === cat.id ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+              ]"
+              :title="cat.name"
+              @click="selectCategory(cat.id)"
+            >
+              <FolderIcon :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
+              <span v-if="!props.collapsed" class="truncate">{{ cat.name }}</span>
+            </Button>
+          </li>
+        </template>
+
+        <li>
+          <div class="h-[1px] bg-slate-100 my-2" />
+        </li>
+
+        <li>
+          <Button
+            variant="ghost"
+            :class="[
+              'w-full cursor-pointer hover:bg-slate-100',
+              props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
+              scheduleActive ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+            ]"
+            title="日程视图"
+            @click="selectSchedule"
+          >
+            <CalendarCheck :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
+            <span v-if="!props.collapsed" class="truncate">日程视图</span>
+          </Button>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 底部用户信息 -->
+    <div class="border-t border-slate-100 flex-shrink-0" :class="props.collapsed ? 'p-2 flex justify-center' : 'p-3'">
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <button
+            type="button"
+            class="flex items-center rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            :class="props.collapsed ? 'justify-center h-10 w-10' : 'w-full px-2 py-2'"
+            :title="userInfo.username || '账户'"
+          >
+            <img
+              v-if="userInfo.gravatar && !avatarFailed"
+              :src="userInfo.gravatar"
+              class="w-8 h-8 rounded-full border border-slate-200 flex-shrink-0 object-cover"
+              alt="avatar"
+              @error="avatarFailed = true"
+            />
+            <div
+              v-else
+              class="w-8 h-8 rounded-full bg-green-100 text-green-700 font-semibold text-sm flex items-center justify-center flex-shrink-0"
+            >
+              {{ userInitial }}
+            </div>
+
+            <template v-if="!props.collapsed">
+              <div class="flex-1 min-w-0 ml-2.5 text-left">
+                <div class="font-medium text-sm text-slate-900 truncate">{{ userInfo.username || '用户' }}</div>
+                <div v-if="userInfo.email" class="text-xs text-slate-400 truncate">{{ userInfo.email }}</div>
+              </div>
+              <EllipsisVertical class="w-4 h-4 text-slate-400 flex-shrink-0 ml-1" />
+            </template>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent :align="props.collapsed ? 'start' : 'end'" side="top" class="w-40">
+          <DropdownMenuItem @click="goToProfile" class="cursor-pointer">
+            <SettingsIcon class="w-4 h-4 mr-2" />
+            设置与账户
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="handleLogout" class="cursor-pointer text-red-600 focus:text-red-600">
+            <LogOutIcon class="w-4 h-4 mr-2" />
+            退出登录
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
-import { FolderIcon, HomeIcon, CalendarCheck } from 'lucide-vue-next'
-import { EllipsisVertical, SettingsIcon, LogOutIcon } from 'lucide-vue-next'
+import {
+  FolderIcon,
+  HomeIcon,
+  CalendarCheck,
+  EllipsisVertical,
+  SettingsIcon,
+  LogOutIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-vue-next'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { clearLocalInfo, logout, getUserInfo, getCategoryList, type Category } from '@/api'
+import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
+import { useCategories } from '@/composables/useCategories'
+import { useLayoutMode } from '@/composables/useLayoutMode'
+
+interface Props {
+  collapsed?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  collapsed: false,
+})
 
 const router = useRouter()
 const route = useRoute()
+const { toggleSidebar } = useLayoutMode()
+const { categories, categoriesLoading, loadCategories, resetCategories } = useCategories()
 
-// 用户信息
-const userInfo = ref<any>({})
+const userInfo = ref<User>({})
+const avatarFailed = ref(false)
 
-// 分类数据
-const categories = ref<Category[]>([])
-const categoriesLoading = ref(true)
+const userInitial = computed(() => {
+  return (userInfo.value.username || 'K').slice(0, 1).toUpperCase()
+})
 
-// 计算当前激活状态
 const allActive = computed(() => {
-    return route.name === 'PlanMode' && !route.params.categoryId
+  return route.name === 'PlanMode' && !route.query.categoryId
 })
 
 const selectedCategoryId = computed(() => {
-    return route.name === 'PlanMode' && route.params.categoryId 
-        ? Number(route.params.categoryId) 
-        : null
+  if (route.name !== 'PlanMode' || !route.query.categoryId) return null
+  const num = Number(route.query.categoryId)
+  return Number.isNaN(num) ? null : num
 })
 
 const scheduleActive = computed(() => {
-    return route.name === 'ScheduleMode'
+  return route.name === 'ScheduleMode'
 })
 
-// 获取分类列表
-async function loadCategories() {
-  try {
-    categoriesLoading.value = true
-    const response = await getCategoryList()
-    if (response && response.code === 0 && response.data) {
-      categories.value = response.data
-      console.log('分类数据加载成功:', response.data)
-    } else {
-      console.warn('获取分类数据失败:', response?.message)
-      // 如果获取失败，使用空数组
-      categories.value = []
-    }
-  } catch (error) {
-    console.error('获取分类数据出错:', error)
-    // 出错时使用空数组
-    categories.value = []
-  } finally {
-    categoriesLoading.value = false
-  }
-}
-
-// 获取用户信息
 onMounted(async () => {
-  console.log('MenuBar mounted');
-  
-  // 获取当前用户信息
-  const currentUser = getUserInfo();
-  userInfo.value = currentUser;
-  
-  // 加载分类数据
-  await loadCategories();
-  
-  // 如果当前路由不是计划或日程模式，默认导航到全部计划
-  if (route.name === 'Panel' || (!route.name?.toString().includes('Mode'))) {
+  userInfo.value = getUserInfo()
+  await loadCategories()
+  if (route.name === 'Panel') {
     router.replace({ name: 'PlanMode' })
   }
 })
@@ -157,41 +209,29 @@ function selectAll() {
 }
 
 function selectCategory(id: number) {
-  router.push({ 
-    name: 'PlanMode', 
-    params: { categoryId: id.toString() } 
+  router.push({
+    name: 'PlanMode',
+    query: { categoryId: String(id) },
   })
 }
 
 function selectSchedule() {
-  // 获取当天凌晨的时间戳（秒级）
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const todayTimestamp = Math.floor(today.getTime() / 1000)
-  
-  router.push({ 
-    name: 'ScheduleMode',
-    params: { scheduleTime: todayTimestamp.toString() }
-  })
+  router.push({ name: 'ScheduleMode' })
 }
 
-// 退出功能
+function goToProfile() {
+  router.push({ name: 'ProfileMode' })
+}
+
 async function handleLogout() {
   try {
-    // 调用后端退出接口
     await logout()
   } catch (error) {
     console.error('Logout error:', error)
-    // 即使退出接口调用失败，也要清除本地信息
   } finally {
-    // 清除本地存储的信息
     clearLocalInfo()
-    // 跳转到登录页面
-    router.push({ name: 'Auth' })
+    resetCategories()
+    router.replace({ name: 'Auth' })
   }
 }
-
 </script>
-
-<style scoped>
-</style>

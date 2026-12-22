@@ -1,78 +1,139 @@
 <template>
-    <div class="flex-1 h-full bg-gray-50 flex min-w-0">
-        <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
-            <ResizablePanel :minSize="30" :defaultSize="40" class="h-full bg-white min-w-0">
-                <ScheduleView ref="scheduleViewRef" 
-                    :initial-schedule-time="scheduleTime"
-                    :initial-task-id="taskId"
-                    @select-change="handleScheduleSelectChange" />
-            </ResizablePanel>
-            <ResizableHandle />
-            <ResizablePanel :minSize="30" :defaultSize="60" class="flex-1 h-full bg-gray-50 min-w-0">
-                <ScheduleItem :taskId="taskId" @taskCompleted="handleTaskCompleted" />
-            </ResizablePanel>
-        </ResizablePanelGroup>
+  <!-- 桌面 / Pad 横屏：左右可调整双栏 -->
+  <div v-if="isDesktop" class="flex-1 h-full flex min-w-0 gap-3">
+    <ResizablePanelGroup direction="horizontal" class="flex-1 h-full min-w-0">
+      <ResizablePanel
+        :minSize="28"
+        :defaultSize="40"
+        class="h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+      >
+        <ScheduleView
+          ref="scheduleViewRef"
+          :initial-schedule-time="scheduleTime"
+          :initial-task-id="taskId"
+          :auto-select-first="true"
+          @select-change="handleScheduleSelectChange"
+          @date-change="handleDateChange"
+        />
+      </ResizablePanel>
+      <ResizableHandle class="w-2.5 bg-transparent hover:bg-slate-200/60 transition-colors rounded-full mx-0.5" />
+      <ResizablePanel
+        :minSize="32"
+        :defaultSize="60"
+        class="flex-1 h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+      >
+        <ScheduleItem
+          :task-id="taskId"
+          :show-back="false"
+          @task-completed="handleTaskCompleted"
+        />
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  </div>
+
+  <!-- 移动 / Pad 竖屏：单屏钻取（列表 <-> 详情） -->
+  <div v-else class="flex-1 h-full w-full min-w-0 bg-white overflow-hidden">
+    <div class="max-w-3xl mx-auto w-full h-full flex flex-col">
+      <ScheduleItem
+        v-if="taskId"
+        :task-id="taskId"
+        :show-back="true"
+        @back="handleBackToList"
+        @task-completed="handleTaskCompleted"
+      />
+      <ScheduleView
+        v-else
+        ref="scheduleViewRef"
+        :initial-schedule-time="scheduleTime"
+        :initial-task-id="null"
+        :auto-select-first="false"
+        @select-change="handleScheduleSelectChange"
+        @date-change="handleDateChange"
+      />
     </div>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ScheduleView from './ScheduleView.vue'
 import ScheduleItem from './ScheduleItem.vue'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable'
-import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useLayoutMode } from '@/composables/useLayoutMode'
 
 const route = useRoute()
 const router = useRouter()
+const { isDesktop } = useLayoutMode()
 
-// 获取 ScheduleView 组件的引用
-const scheduleViewRef = ref()
+const scheduleViewRef = ref<InstanceType<typeof ScheduleView> | null>(null)
 
-// 从路由参数中获取 scheduleTime 和 taskId
-const scheduleTime = ref<number | null>(
-    route.params.scheduleTime ? Number(route.params.scheduleTime) : null
-)
+const scheduleTime = computed<number | null>(() => {
+  const raw = route.query.date
+  if (!raw || Array.isArray(raw)) return null
+  const num = Number(raw)
+  return Number.isNaN(num) ? null : num
+})
 
-const taskId = ref<number | null>(
-    route.params.taskId ? Number(route.params.taskId) : null
-)
+const taskId = computed<number | null>(() => {
+  const raw = route.params.taskId
+  if (!raw || Array.isArray(raw)) return null
+  const num = Number(raw)
+  return Number.isNaN(num) ? null : num
+})
 
-// 监听路由参数变化
-watch(() => route.params, (newParams) => {
-    scheduleTime.value = newParams.scheduleTime ? Number(newParams.scheduleTime) : null
-    taskId.value = newParams.taskId ? Number(newParams.taskId) : null
-}, { deep: true })
+function buildQuery(nextDate: number | null) {
+  const query: Record<string, string> = {}
+  if (nextDate !== null) {
+    query.date = String(nextDate)
+  }
+  return query
+}
+
+function handleDateChange(newDayStartSeconds: number) {
+  if (newDayStartSeconds === scheduleTime.value) return
+  router.replace({
+    name: 'ScheduleMode',
+    params: isDesktop.value && taskId.value !== null ? { taskId: String(taskId.value) } : {},
+    query: buildQuery(newDayStartSeconds),
+  }).catch(() => {})
+}
 
 function handleScheduleSelectChange(newTaskId: number | null) {
-    console.log('Schedule task selected:', newTaskId)
-    taskId.value = newTaskId
-    
-    // 更新路由参数，保持 scheduleTime
-    const params: any = {}
-    if (scheduleTime.value !== null) {
-        params.scheduleTime = scheduleTime.value.toString()
-    }
-    if (newTaskId !== null) {
-        params.taskId = newTaskId.toString()
-    }
-    
-    router.replace({ 
-        name: 'ScheduleMode', 
-        params 
-    }).catch(() => {
-        // 忽略导航错误（通常是重复导航）
-    })
+  const nextQuery = buildQuery(scheduleTime.value)
+
+  if (isDesktop.value) {
+    if (newTaskId === taskId.value) return
+    router.replace({
+      name: 'ScheduleMode',
+      params: newTaskId !== null ? { taskId: String(newTaskId) } : {},
+      query: nextQuery,
+    }).catch(() => {})
+  } else if (newTaskId !== null) {
+    router.push({
+      name: 'ScheduleMode',
+      params: { taskId: String(newTaskId) },
+      query: nextQuery,
+    }).catch(() => {})
+  }
 }
 
-// 处理任务完成事件
-function handleTaskCompleted(completedTaskId: number) {
-    console.log('Task completed:', completedTaskId)
-    // 刷新任务列表
-    if (scheduleViewRef.value && scheduleViewRef.value.refreshTasks) {
-        scheduleViewRef.value.refreshTasks()
-    }
+function handleBackToList() {
+  router.push({
+    name: 'ScheduleMode',
+    query: buildQuery(scheduleTime.value),
+  }).catch(() => {})
 }
+
+function handleTaskCompleted() {
+  scheduleViewRef.value?.refreshTasks()
+}
+
+// 从移动端列表页切换到桌面双栏时自动补选首项
+watch(isDesktop, async (desktop) => {
+  if (desktop && !taskId.value) {
+    await nextTick()
+    scheduleViewRef.value?.ensureSelection()
+  }
+})
 </script>
-
-<style scoped>
-</style>
