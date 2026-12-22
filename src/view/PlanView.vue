@@ -272,6 +272,26 @@
       </DialogContent>
     </Dialog>
   </div>
+  <Dialog v-model:open="archiveDialogOpen">
+    <DialogContent class="max-w-md">
+      <DialogHeader>
+        <DialogTitle>确认归档计划</DialogTitle>
+      </DialogHeader>
+      <p class="text-sm text-muted-foreground">
+        归档后计划将移动到“已归档”分类，可在该分类中查看。
+      </p>
+      <DialogFooter>
+        <Button variant="outline" :disabled="archiveSubmitting" @click="archiveDialogOpen = false">取消</Button>
+        <Button
+          :disabled="archiveSubmitting"
+          variant="destructive"
+          @click="confirmArchivePlan"
+        >
+          {{ archiveSubmitting ? '归档中...' : '确认归档' }}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -332,7 +352,7 @@ const search = ref('')
 const queryParam = reactive({
   catId: null as number | null,
   title: null as string | null,
-  status: null as number | null,
+  status: 5 as number | null,
 })
 
 // 计划数据和加载状态
@@ -340,10 +360,11 @@ const plans = ref<Plan[]>([])
 const plansLoading = ref(false)
 
 const tabs = [
-  { label: '全部', value: 'all' },
-  { label: '未开始', value: '0' },
   { label: '进行中', value: '5' },
-  { label: '已完成', value: '15' }
+  { label: '未开始', value: '0' },
+  { label: '已完成', value: '15' },
+  { label: '已归档', value: '50' },
+  { label: '全部', value: 'all' }
 ]
 
 const priorities = [
@@ -355,7 +376,7 @@ const priorities = [
 // 分类数据
 const categories = ref<Category[]>([])
 
-const selectedTab = ref<string>('all')
+const selectedTab = ref<string>('5')
 const selectedPlanId = ref<number | null>(null)
 
 // Dialog 表单相关变量
@@ -363,6 +384,9 @@ const dialogOpen = ref(false)
 const dialogTitle = ref('')
 const isEditing = ref(false)
 const saving = ref(false)
+const archiveDialogOpen = ref(false)
+const archivePlanId = ref<number | null>(null)
+const archiveSubmitting = ref(false)
 
 // 表单数据
 const planForm = reactive({
@@ -489,6 +513,12 @@ watch(() => selectedTab.value, (newTab) => {
   refreshPlanList()
 })
 
+watch(() => archiveDialogOpen.value, (open) => {
+  if (!open && !archiveSubmitting.value) {
+    archivePlanId.value = null
+  }
+})
+
 // 监听 initialPlanId 变化
 watch(() => props.initialPlanId, (newPlanId) => {
   if (newPlanId && plans.value.length > 0) {
@@ -537,15 +567,20 @@ function selectPlanById(planId: number) {
 
 // 归档计划功能
 async function archivePlan(planId: number) {
-  console.log('归档计划:', planId)
-  
-  if (!confirm('确定要归档这个计划吗？')) return
+  archivePlanId.value = planId
+  archiveDialogOpen.value = true
+}
 
+async function confirmArchivePlan() {
+  if (!archivePlanId.value) return
   try {
-    const response = await apiArchivePlan(planId)
+    archiveSubmitting.value = true
+    const response = await apiArchivePlan({ id: archivePlanId.value })
     if (response && response.code === 0) {
       console.log('计划归档成功')
       toast.success('计划归档成功')
+      archiveDialogOpen.value = false
+      archivePlanId.value = null
       // 刷新列表
       refreshPlanList()
     } else {
@@ -555,6 +590,8 @@ async function archivePlan(planId: number) {
   } catch (error) {
     console.error('归档计划出错:', error)
     toast.error('归档计划出错')
+  } finally {
+    archiveSubmitting.value = false
   }
 }
 

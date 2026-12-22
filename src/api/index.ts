@@ -248,9 +248,9 @@ export async function deletePlan(id: number | string): Promise<ApiResponse | und
   }
 }
 
-export async function archivePlan(id: number | string): Promise<ApiResponse | undefined> {
+export async function archivePlan(plan: Pick<Plan, 'id'>): Promise<ApiResponse | undefined> {
   try {
-    const res = await axios.post(`${BASE_URL}/plan/archive/${id}`);
+    const res = await axios.post(`${BASE_URL}/plan/archive`, plan);
     return res.data;
   } catch (error) {
     checkError(error);
