@@ -1,55 +1,60 @@
 <template>
-  <div class="h-full w-full flex flex-col bg-white overflow-hidden">
-    <!-- 移动端顶部返回栏 -->
-    <div
+  <div
+    class="w-full flex flex-col bg-white overflow-hidden"
+    :class="props.showBack ? 'h-[calc(100dvh-3rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]' : 'h-full'"
+  >
+    <!-- 移动端顶部固定返回栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+    <header
       v-if="props.showBack"
-      class="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-100 flex-shrink-0"
+      class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100"
     >
-      <Button
-        variant="ghost"
-        size="sm"
-        class="h-9 px-2 text-slate-600 flex-shrink-0"
-        @click="handleBack"
-      >
-        <ChevronLeft class="h-5 w-5 mr-0.5" />
-        返回日程
-      </Button>
-
-      <div class="flex items-center gap-1.5 flex-shrink-0">
+      <div class="max-w-3xl mx-auto h-12 px-3 flex items-center justify-between gap-2">
         <Button
           variant="ghost"
-          size="icon"
-          class="h-9 w-9"
-          :class="showPomodoroTimer ? 'bg-emerald-50 text-[#42B983]' : 'text-slate-600'"
-          title="番茄钟"
-          @click="togglePomodoroTimer"
+          size="sm"
+          class="h-9 px-2 text-slate-600 flex-shrink-0"
+          @click="handleBack"
         >
-          <Clock class="w-4 h-4" />
+          <ChevronLeft class="h-5 w-5 mr-0.5" />
+          返回日程
         </Button>
 
-        <Button
-          variant="outline"
-          size="sm"
-          class="h-9 px-2.5"
-          :disabled="!scheduleItem.taskId || saveStatus === 'saving' || saveStatus === 'saved'"
-          @click="manualSave"
-        >
-          <Save class="w-3.5 h-3.5 mr-1" />
-          <span class="text-xs">{{ saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存' }}</span>
-        </Button>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            class="h-9 w-9"
+            :class="showPomodoroTimer ? 'bg-emerald-50 text-[#42B983]' : 'text-slate-600'"
+            title="番茄钟"
+            @click="togglePomodoroTimer"
+          >
+            <Clock class="w-4 h-4" />
+          </Button>
 
-        <Button
-          variant="outline"
-          size="sm"
-          class="h-9 px-2.5"
-          :disabled="!scheduleItem.taskId || isCompleted || loading"
-          @click="markAsCompleted"
-        >
-          <Check class="w-4 h-4 mr-1" />
-          <span class="text-xs">{{ isCompleted ? '已完成' : '完成' }}</span>
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-9 px-2.5"
+            :disabled="!scheduleItem.taskId || saveStatus === 'saving' || saveStatus === 'saved'"
+            @click="manualSave"
+          >
+            <Save class="w-3.5 h-3.5 mr-1" />
+            <span class="text-xs">{{ saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存' }}</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-9 px-2.5"
+            :disabled="!scheduleItem.taskId || isCompleted || loading"
+            @click="markAsCompleted"
+          >
+            <Check class="w-4 h-4 mr-1" />
+            <span class="text-xs">{{ isCompleted ? '已完成' : '完成' }}</span>
+          </Button>
+        </div>
       </div>
-    </div>
+    </header>
 
     <!-- 移动端展开式番茄钟条 -->
     <div

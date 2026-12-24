@@ -1,16 +1,67 @@
 <template>
-  <div class="flex flex-col h-full w-full bg-white min-w-0">
-    <!-- 移动端顶部标题栏与新增按钮 -->
-    <div v-if="isMobile" class="flex items-center justify-between px-4 pt-3 pb-2 flex-shrink-0">
-      <h1 class="text-xl font-semibold text-slate-900">计划</h1>
-      <Button variant="outline" size="icon" class="h-10 w-10 cursor-pointer" @click="addPlan">
-        <Plus class="w-5 h-5" />
-        <span class="sr-only">新增计划</span>
-      </Button>
-    </div>
+  <div class="flex flex-col w-full bg-white min-w-0" :class="isDesktop ? 'h-full overflow-hidden' : ''">
+    <!-- 移动端顶部固定栏（不透明纯白，消除 iOS 26 顶部模糊；支持原地切换搜索栏） -->
+    <header v-if="isMobile" class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100">
+      <div v-if="!mobileSearchOpen" class="max-w-3xl mx-auto h-12 px-4 flex items-center justify-between gap-2">
+        <h1 class="text-lg font-semibold text-slate-900">计划</h1>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <Button
+            variant="outline"
+            size="icon"
+            class="h-9 w-9 cursor-pointer"
+            title="搜索计划"
+            @click="openMobileSearch"
+          >
+            <Search class="w-4 h-4" />
+            <span class="sr-only">搜索计划</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            class="h-9 w-9 cursor-pointer"
+            title="新增计划"
+            @click="addPlan"
+          >
+            <Plus class="w-5 h-5" />
+            <span class="sr-only">新增计划</span>
+          </Button>
+        </div>
+      </div>
+
+      <div v-else class="max-w-3xl mx-auto h-12 px-4 flex items-center gap-2">
+        <form class="flex-1 min-w-0 relative" @submit.prevent="submitMobileSearch">
+          <Search class="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            ref="mobileSearchInputRef"
+            v-model="search"
+            type="search"
+            enterkeyhint="search"
+            placeholder="搜索计划..."
+            class="w-full h-9 pl-9 pr-8 rounded-lg bg-slate-100 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-slate-300/80 [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          <button
+            v-if="search"
+            type="button"
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+            aria-label="清空搜索"
+            @click="clearSearch"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </form>
+        <Button
+          type="button"
+          variant="ghost"
+          class="h-9 px-2 text-sm text-slate-600 flex-shrink-0"
+          @click="closeMobileSearch"
+        >
+          取消
+        </Button>
+      </div>
+    </header>
 
     <!-- 移动端横向滚动分类胶囊条 -->
-    <div v-if="isMobile" class="px-4 pb-2 flex-shrink-0">
+    <div v-if="isMobile" class="px-4 pt-2.5 pb-2 flex-shrink-0">
       <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
         <button
           type="button"
@@ -41,8 +92,8 @@
       </div>
     </div>
 
-    <!-- 顶部搜索栏 -->
-    <div class="px-4 pt-2 lg:pt-4 pb-2 bg-white flex items-center gap-2 flex-shrink-0">
+    <!-- 桌面端顶部搜索栏 -->
+    <div v-if="!isMobile" class="px-4 pt-4 pb-2 bg-white flex items-center gap-2 flex-shrink-0">
       <div class="relative flex-1 min-w-0">
         <Input
           v-model="search"
@@ -100,7 +151,7 @@
     </div>
 
     <!-- 下部计划列表 -->
-    <div class="flex-1 min-h-0 overflow-hidden px-4 pb-4">
+    <div :class="isDesktop ? 'flex-1 min-h-0 overflow-hidden px-4 pb-4' : 'px-4 pb-4'">
       <div v-if="plansLoading" class="flex items-center justify-center py-10">
         <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600" />
         <span class="ml-3 text-slate-600 text-sm">加载中...</span>
@@ -110,8 +161,12 @@
         暂无计划，点击右上角「+」创建第一个计划
       </div>
 
-      <ScrollArea v-else class="h-full w-full">
-        <div class="space-y-3 pr-1 sm:pr-3 pb-2">
+      <component
+        :is="isDesktop ? ScrollArea : 'div'"
+        v-else
+        :class="isDesktop ? 'h-full w-full' : 'w-full'"
+      >
+        <div :class="isDesktop ? 'space-y-3 pr-1 sm:pr-3 pb-2' : 'space-y-3 pb-2'">
           <div
             v-for="plan in plans"
             :key="plan.id"
@@ -219,7 +274,7 @@
             </div>
           </div>
         </div>
-      </ScrollArea>
+      </component>
     </div>
 
     <!-- 计划新增/编辑自适应弹窗（桌面 Dialog / 移动 Bottom Drawer） -->
@@ -439,7 +494,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, reactive, onMounted } from 'vue'
+import { ref, watch, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { toast } from 'vue-sonner'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -494,6 +549,9 @@ const { isDesktop, isMobile } = useLayoutMode()
 const { categories, loadCategories } = useCategories()
 
 const search = ref('')
+const mobileSearchOpen = ref(false)
+const mobileSearchInputRef = ref<HTMLInputElement | null>(null)
+let mobileSearchTimer: number | null = null
 
 const queryParam = reactive({
   catId: null as number | null,
@@ -649,8 +707,53 @@ onMounted(() => {
   loadCategories()
 })
 
+onBeforeUnmount(() => {
+  clearMobileSearchTimer()
+})
+
+function clearMobileSearchTimer() {
+  if (mobileSearchTimer !== null) {
+    window.clearTimeout(mobileSearchTimer)
+    mobileSearchTimer = null
+  }
+}
+
+watch(search, (value) => {
+  if (!isMobile.value || !mobileSearchOpen.value) return
+  clearMobileSearchTimer()
+  mobileSearchTimer = window.setTimeout(() => {
+    const normalized = value.trim() || null
+    if (normalized !== queryParam.title) {
+      queryParam.title = normalized
+      refreshPlanList()
+    }
+  }, 300)
+})
+
 function selectMobileCategory(catId: number | null) {
   emit('update:categoryId', catId)
+}
+
+async function openMobileSearch() {
+  mobileSearchOpen.value = true
+  await nextTick()
+  mobileSearchInputRef.value?.focus()
+}
+
+function submitMobileSearch() {
+  clearMobileSearchTimer()
+  handleSearch()
+  mobileSearchInputRef.value?.blur()
+}
+
+function closeMobileSearch() {
+  clearMobileSearchTimer()
+  mobileSearchOpen.value = false
+  if (search.value || queryParam.title !== null) {
+    search.value = ''
+    queryParam.title = null
+    refreshPlanList()
+  }
 }
 
 function handleSearch() {
@@ -659,9 +762,15 @@ function handleSearch() {
 }
 
 function clearSearch() {
+  clearMobileSearchTimer()
   search.value = ''
   queryParam.title = null
   refreshPlanList()
+  if (mobileSearchOpen.value) {
+    nextTick(() => {
+      mobileSearchInputRef.value?.focus()
+    })
+  }
 }
 
 function handleCardClick(planId: number) {

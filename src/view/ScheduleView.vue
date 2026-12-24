@@ -1,21 +1,23 @@
 <template>
-  <div class="h-full w-full bg-white flex flex-col min-w-0">
-    <!-- 移动端标题栏 -->
-    <div v-if="isMobile" class="flex items-center justify-between px-4 pt-3 pb-1 flex-shrink-0">
-      <h1 class="text-xl font-semibold text-slate-900">日程</h1>
-      <Button
-        v-if="!isToday"
-        variant="ghost"
-        size="sm"
-        class="h-8 text-xs text-emerald-700"
-        @click="goToToday"
-      >
-        回到今天
-      </Button>
-    </div>
+  <div class="w-full bg-white flex flex-col min-w-0" :class="isDesktop ? 'h-full' : ''">
+    <!-- 移动端顶部固定栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+    <header v-if="isMobile" class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100">
+      <div class="max-w-3xl mx-auto h-12 px-4 flex items-center justify-between">
+        <h1 class="text-lg font-semibold text-slate-900">日程</h1>
+        <Button
+          v-if="!isToday"
+          variant="ghost"
+          size="sm"
+          class="h-8 text-xs text-emerald-700"
+          @click="goToToday"
+        >
+          回到今天
+        </Button>
+      </div>
+    </header>
 
     <!-- 日期选择区域 -->
-    <div class="px-4 pt-2 lg:pt-4 pb-3 flex items-center justify-center gap-2 flex-shrink-0">
+    <div class="px-4 pt-3 lg:pt-4 pb-3 flex items-center justify-center gap-2 flex-shrink-0">
       <Button variant="outline" size="icon" class="h-10 w-10 flex-shrink-0" @click="goToPreviousDay">
         <ChevronLeft class="h-4 w-4" />
         <span class="sr-only">前一天</span>
@@ -100,9 +102,9 @@
     </div>
 
     <!-- 日程任务列表 -->
-    <div class="flex-1 min-h-0 px-4 pt-3 pb-2 overflow-hidden">
-      <ScrollArea class="h-full">
-        <div class="space-y-5 pr-1 sm:pr-3 pb-4">
+    <div :class="isDesktop ? 'flex-1 min-h-0 px-4 pt-3 pb-2 overflow-hidden' : 'px-4 pt-3 pb-4'">
+      <component :is="isDesktop ? ScrollArea : 'div'" :class="isDesktop ? 'h-full' : 'w-full'">
+        <div :class="isDesktop ? 'space-y-5 pr-1 sm:pr-3 pb-4' : 'space-y-5 pb-2'">
           <div v-if="loading && filteredScheduleTaskInfoList.length === 0" class="flex items-center justify-center py-12">
             <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-green-600" />
             <span class="ml-2 text-slate-600 text-sm">加载中...</span>
@@ -126,7 +128,10 @@
               class="space-y-2.5"
             >
               <!-- 时间分组标题 -->
-              <div class="flex items-center gap-2 sticky top-0 bg-white/95 backdrop-blur-xs py-1.5 z-10">
+              <div
+                class="flex items-center gap-2 sticky bg-white py-1.5 z-10"
+                :class="isDesktop ? 'top-0' : 'top-[calc(3rem+env(safe-area-inset-top,0px))]'"
+              >
                 <div class="w-1 h-4 rounded-sm" :class="getTimeStatusColor(timeGroup.scheduleTime)" />
                 <h3 class="text-base sm:text-lg font-semibold text-slate-800">
                   {{ formatTimeShort(timeGroup.scheduleTime * 1000) }}
@@ -134,7 +139,7 @@
               </div>
 
               <!-- 任务卡片 -->
-              <div class="space-y-2 pl-3">
+              <div class="space-y-2">
                 <div
                   v-for="task in timeGroup.scheduleTaskList"
                   :key="task.id"
@@ -188,7 +193,7 @@
             </div>
           </template>
         </div>
-      </ScrollArea>
+      </component>
     </div>
 
     <!-- 移动端日期选择抽屉 -->

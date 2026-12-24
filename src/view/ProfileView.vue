@@ -17,10 +17,12 @@ import { Button } from '@/components/ui/button'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
 import { useCategories } from '@/composables/useCategories'
 import { usePomodoro } from '@/composables/usePomodoro'
+import { useLayoutMode } from '@/composables/useLayoutMode'
 
 const router = useRouter()
 const { categories, categoriesLoading, loadCategories, resetCategories } = useCategories()
 const pomodoro = usePomodoro()
+const { isMobile } = useLayoutMode()
 
 const userInfo = ref<User>({})
 const avatarFailed = ref(false)
@@ -72,9 +74,16 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="w-full h-full overflow-y-auto bg-gray-50">
-    <div class="max-w-2xl mx-auto w-full px-4 py-5 space-y-4">
-      <div class="flex items-center justify-between px-1">
+  <div class="w-full bg-gray-50 lg:h-full lg:overflow-y-auto">
+    <!-- 移动端顶部固定栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+    <header v-if="isMobile" class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100">
+      <div class="max-w-2xl mx-auto h-12 px-4 flex items-center justify-between">
+        <h1 class="text-lg font-semibold text-slate-900">我的</h1>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto w-full px-4 py-4 lg:py-5 space-y-4">
+      <div v-if="!isMobile" class="flex items-center justify-between px-1">
         <h1 class="text-xl font-semibold text-slate-900">我的</h1>
       </div>
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="h-dvh w-full overflow-y-auto bg-gray-50 flex items-center justify-center px-4 py-8 pt-safe pb-safe">
+  <div class="min-h-dvh w-full bg-gray-50 flex items-center justify-center px-4 py-8 pt-safe pb-safe">
     <div class="w-full max-w-md">
       <!-- Logo区域 -->
       <div class="text-center mb-8">

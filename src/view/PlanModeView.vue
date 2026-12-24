@@ -28,8 +28,8 @@
   </div>
 
   <!-- 移动 / Pad 竖屏：单屏钻取（列表 <-> 详情） -->
-  <div v-else class="flex-1 h-full w-full min-w-0 bg-white overflow-hidden">
-    <div class="max-w-3xl mx-auto w-full h-full flex flex-col">
+  <div v-else class="flex-1 w-full min-w-0 bg-white">
+    <div class="max-w-3xl mx-auto w-full flex flex-col">
       <PlanItem
         v-if="planId"
         :plan-id="planId"

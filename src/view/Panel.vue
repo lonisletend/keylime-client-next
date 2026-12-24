@@ -13,7 +13,14 @@
   </div>
 
   <!-- 移动 / Pad 竖屏：单屏内容 + 全局番茄钟条 + 底部 3-Tab 栏 -->
-  <div v-else class="w-full h-dvh overflow-hidden bg-gray-50 flex flex-col pt-safe">
+  <div
+    v-else
+    class="w-full min-h-dvh flex flex-col pt-mobile-header"
+    :class="[
+      isProfileTabActive ? 'bg-gray-50' : 'bg-white',
+      !isMobileDetailActive ? 'pb-mobile-tabbar' : 'pb-safe',
+    ]"
+  >
     <!-- 全局活跃番茄钟悬浮条 -->
     <div
       v-if="showGlobalPomodoroBanner"
@@ -51,14 +58,14 @@
     </div>
 
     <!-- 主内容区域 -->
-    <div class="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+    <div class="flex-1 w-full flex flex-col min-w-0">
       <router-view />
     </div>
 
     <!-- 底部 3-Tab 导航栏（进入详情页自动隐藏） -->
     <nav
       v-if="!isMobileDetailActive"
-      class="flex-shrink-0 bg-white border-t border-slate-200 pb-safe"
+      class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 pb-safe"
       aria-label="主导航"
     >
       <div class="max-w-3xl mx-auto grid grid-cols-3">

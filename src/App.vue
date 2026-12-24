@@ -7,7 +7,7 @@ const { isMobile } = useLayoutMode()
 </script>
 
 <template>
-  <div class="w-full h-dvh overflow-hidden bg-white app-font">
+  <div class="w-full min-h-dvh lg:h-dvh lg:overflow-hidden bg-white app-font">
     <router-view />
     <Toaster
       :position="isMobile ? 'top-center' : 'top-right'"

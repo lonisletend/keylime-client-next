@@ -1,28 +1,30 @@
 <template>
-  <div class="h-full w-full bg-white overflow-hidden flex flex-col">
-    <!-- 移动端顶部返回栏 -->
-    <div
+  <div class="w-full bg-white flex flex-col" :class="props.showBack ? '' : 'h-full overflow-hidden'">
+    <!-- 移动端顶部固定返回栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+    <header
       v-if="props.showBack"
-      class="flex items-center gap-2 px-3 py-2 border-b border-slate-100 flex-shrink-0"
+      class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100"
     >
-      <Button
-        variant="ghost"
-        size="sm"
-        class="h-9 px-2 text-slate-600 flex-shrink-0"
-        @click="emit('back')"
-      >
-        <ChevronLeft class="h-5 w-5 mr-0.5" />
-        返回
-      </Button>
-      <div class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">
-        {{ plan?.title || '计划详情' }}
+      <div class="max-w-3xl mx-auto h-12 px-3 flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-9 px-2 text-slate-600 flex-shrink-0"
+          @click="emit('back')"
+        >
+          <ChevronLeft class="h-5 w-5 mr-0.5" />
+          返回
+        </Button>
+        <div class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">
+          {{ plan?.title || '计划详情' }}
+        </div>
+        <div v-if="plan" class="flex items-center gap-1 flex-shrink-0">
+          <Badge variant="secondary" class="text-xs">
+            {{ 'P' + plan.priority }}
+          </Badge>
+        </div>
       </div>
-      <div v-if="plan" class="flex items-center gap-1 flex-shrink-0">
-        <Badge variant="secondary" class="text-xs">
-          {{ 'P' + plan.priority }}
-        </Badge>
-      </div>
-    </div>
+    </header>
 
     <!-- 加载状态 -->
     <div v-if="planLoading" class="flex items-center justify-center py-12 flex-1">
@@ -104,32 +106,25 @@
       </div>
 
       <!-- 任务信息部分 -->
-      <div class="px-4 sm:px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
-        <h2 class="flex items-center gap-2 text-base sm:text-lg font-semibold text-slate-800 mb-3 flex-shrink-0">
-          <ListTodo class="h-5 w-5 text-[#42B983]" />
-          <span>任务列表</span>
-          <span class="text-xs font-normal text-slate-400">
-            ({{ awaitTaskList.length + schedulingTaskList.length + finishedTaskList.length }})
-          </span>
-        </h2>
-
-        <!-- 新增任务输入栏（显式添加按钮适配触屏） -->
-        <div class="flex items-center gap-2 mb-3 flex-shrink-0">
-          <Input
-            ref="newTaskInput"
-            v-model="newTaskTitle"
-            placeholder="输入任务名称，回车或点击添加..."
-            class="h-10 flex-1 min-w-0 focus:border-slate-300"
-            :disabled="addingTask || !props.planId"
-            @keyup.enter="createTask"
-          />
+      <div :class="isDesktop ? 'px-4 sm:px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0' : 'px-4 sm:px-6 pt-3 pb-6 flex flex-col'">
+        <div class="flex items-center justify-between gap-2 mb-3 flex-shrink-0">
+          <h2 class="flex items-center gap-2 text-base sm:text-lg font-semibold text-slate-800">
+            <ListTodo class="h-5 w-5 text-[#42B983]" />
+            <span>任务列表</span>
+            <span class="text-xs font-normal text-slate-400">
+              ({{ awaitTaskList.length + schedulingTaskList.length + finishedTaskList.length }})
+            </span>
+          </h2>
           <Button
-            class="h-10 px-4 flex-shrink-0"
-            :disabled="addingTask || !props.planId || !newTaskTitle.trim()"
-            @click="createTask"
+            variant="outline"
+            size="icon"
+            class="h-9 w-9 flex-shrink-0 cursor-pointer"
+            title="新增任务"
+            :disabled="!props.planId"
+            @click="startAddTask"
           >
-            <Plus class="h-4 w-4 mr-1" />
-            添加
+            <Plus class="h-4 w-4" />
+            <span class="sr-only">新增任务</span>
           </Button>
         </div>
 
@@ -148,8 +143,12 @@
         </div>
 
         <!-- 任务分组列表 -->
-        <ScrollArea v-else class="flex-1 min-h-0">
-          <div class="space-y-5 pr-1 sm:pr-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <component
+          :is="isDesktop ? ScrollArea : 'div'"
+          v-else
+          :class="isDesktop ? 'flex-1 min-h-0' : 'w-full'"
+        >
+          <div :class="isDesktop ? 'space-y-5 pr-1 sm:pr-3 pb-4' : 'space-y-5 pb-2'">
             <!-- 未完成 -->
             <section class="space-y-2">
               <div class="flex items-center gap-2 text-xs font-medium text-[#d98a16] px-1">
@@ -213,9 +212,41 @@
               />
             </section>
           </div>
-        </ScrollArea>
+        </component>
       </div>
     </template>
+
+    <!-- 新增任务弹窗 -->
+    <AdaptiveModal
+      :open="addTaskModalOpen"
+      title="新增任务"
+      max-width-class="sm:max-w-sm"
+      @update:open="(open) => { if (!open && !addingTask) cancelAddTask() }"
+    >
+      <div class="space-y-2 py-1">
+        <label for="new-task-title" class="text-sm font-medium text-slate-700">任务标题</label>
+        <Input
+          id="new-task-title"
+          ref="newTaskInput"
+          v-model="newTaskTitle"
+          placeholder="输入任务标题..."
+          class="h-10"
+          :disabled="addingTask"
+          @keyup.enter="createTask"
+          @keyup.esc="cancelAddTask"
+        />
+      </div>
+      <template #footer>
+        <Button variant="outline" class="h-10" :disabled="addingTask" @click="cancelAddTask">取消</Button>
+        <Button
+          class="h-10"
+          :disabled="addingTask || !newTaskTitle.trim()"
+          @click="createTask"
+        >
+          {{ addingTask ? '添加中...' : '添加' }}
+        </Button>
+      </template>
+    </AdaptiveModal>
 
     <!-- 编辑任务标题弹窗 -->
     <AdaptiveModal
@@ -336,6 +367,7 @@ import { toast } from 'vue-sonner'
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
 import ProgressBar from '@/components/custom/ProgressBar.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
+import { useLayoutMode } from '@/composables/useLayoutMode'
 import { formatDate } from '@/utils/index'
 import {
   type Task,
@@ -367,6 +399,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const { isDesktop } = useLayoutMode()
 
 const plan = ref<Plan | null>(null)
 const planLoading = ref(false)
@@ -378,6 +411,7 @@ const finishedTaskList = ref<Task[]>([])
 const tasksLoading = ref(false)
 const tasksError = ref<string | null>(null)
 
+const addTaskModalOpen = ref(false)
 const newTaskTitle = ref('')
 const addingTask = ref(false)
 const newTaskInput = ref<InstanceType<typeof Input> | null>(null)
@@ -505,6 +539,18 @@ async function reloadAll(planId: number) {
   await Promise.all([fetchPlanData(planId), fetchTaskData(planId)])
 }
 
+function startAddTask() {
+  if (!props.planId) return
+  newTaskTitle.value = ''
+  addTaskModalOpen.value = true
+  focusNewTaskInput()
+}
+
+function cancelAddTask() {
+  addTaskModalOpen.value = false
+  newTaskTitle.value = ''
+}
+
 async function createTask() {
   if (!newTaskTitle.value.trim()) {
     toast.error('请输入任务名称')
@@ -524,9 +570,8 @@ async function createTask() {
 
     if (response && response.code === 0) {
       toast.success('任务创建成功')
-      newTaskTitle.value = ''
+      cancelAddTask()
       await fetchTaskData(props.planId)
-      focusNewTaskInput()
     } else {
       toast.error('创建任务失败: ' + (response?.message || '未知错误'))
     }
