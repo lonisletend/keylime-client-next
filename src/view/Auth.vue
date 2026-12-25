@@ -1,104 +1,78 @@
 <template>
-  <div class="min-h-dvh w-full bg-gray-50 flex items-center justify-center px-4 py-8 pt-safe pb-safe">
+  <div class="min-h-dvh w-full bg-canvas flex items-center justify-center px-4 py-8 pt-safe pb-safe">
     <div class="w-full max-w-md">
       <!-- Logo区域 -->
       <div class="text-center mb-8">
         <div class="flex items-center justify-center mb-3">
-          <img src="@/assets/logo.png" alt="Logo" class="h-10" />
-          <span class="ml-3 text-3xl font-bold text-gray-900">Keylime</span>
+          <img src="@/assets/logo.png" alt="Logo" class="h-10 w-10" />
+          <span class="ml-3 text-3xl font-bold tracking-tight text-foreground">Keylime</span>
         </div>
-        <p class="text-gray-600 text-sm">计划管理系统</p>
+        <p class="text-muted-foreground text-sm">计划管理系统</p>
       </div>
 
       <!-- 登录卡片 -->
-      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8">
+      <div class="bg-background rounded-2xl shadow-xs border border-border p-6 sm:p-8">
         <div class="mb-6">
-          <h2 class="text-xl font-semibold text-gray-900 text-center">欢迎登录</h2>
+          <h2 class="text-xl font-semibold text-foreground text-center">欢迎登录</h2>
         </div>
 
         <form @submit.prevent="handleLogin" class="space-y-5">
           <!-- 用户名输入框 -->
-          <div>
-            <label for="username" class="block text-sm font-medium text-gray-700 mb-2">
-              用户名
-            </label>
-            <input
+          <div class="space-y-2">
+            <Label for="username">用户名</Label>
+            <Input
               id="username"
               v-model="loginForm.username"
               name="username"
               type="text"
               required
               autocomplete="username"
-              class="w-full h-11 sm:h-10 px-3 border border-gray-300 rounded-md shadow-sm text-base sm:text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+              class="h-11 sm:h-10"
               placeholder="请输入用户名"
             />
           </div>
 
           <!-- 密码输入框 -->
-          <div>
-            <label for="password" class="block text-sm font-medium text-gray-700 mb-2">
-              密码
-            </label>
-            <input
+          <div class="space-y-2">
+            <Label for="password">密码</Label>
+            <Input
               id="password"
               v-model="loginForm.password"
               name="password"
               type="password"
               required
               autocomplete="current-password"
-              class="w-full h-11 sm:h-10 px-3 border border-gray-300 rounded-md shadow-sm text-base sm:text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+              class="h-11 sm:h-10"
               placeholder="请输入密码"
               @keyup.enter="handleLogin"
             />
           </div>
 
           <!-- 错误信息 -->
-          <div v-if="errorMessage" class="bg-red-50 border border-red-200 rounded-md p-3">
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path
-                    fill-rule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </div>
-              <div class="ml-3">
-                <p class="text-sm text-red-800">{{ errorMessage }}</p>
-              </div>
-            </div>
+          <div
+            v-if="errorMessage"
+            class="flex items-start gap-2.5 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-lg p-3"
+          >
+            <AlertCircle class="h-4 w-4 text-rose-500 flex-shrink-0 mt-0.5" />
+            <p class="text-sm text-rose-700 dark:text-rose-300 leading-snug">{{ errorMessage }}</p>
           </div>
 
           <!-- 登录按钮 -->
-          <button
+          <Button
             type="submit"
             :disabled="loading"
-            class="w-full h-11 sm:h-10 flex justify-center items-center px-4 border border-transparent rounded-md shadow-sm text-base sm:text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="w-full h-11 sm:h-10 text-base sm:text-sm font-medium cursor-pointer"
           >
-            <svg
-              v-if="loading"
-              class="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
             {{ loading ? '登录中...' : '登录' }}
-          </button>
+          </Button>
         </form>
       </div>
 
       <!-- 底部信息 -->
       <div class="mt-8 text-center">
-        <p class="text-xs text-gray-500">
-          © 2025 Keylime. 保留所有权利。
+        <p class="text-xs text-muted-foreground tabular-nums">
+          © {{ currentYear }} Keylime. 保留所有权利。
         </p>
       </div>
     </div>
@@ -108,10 +82,15 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { AlertCircle, Loader2 } from 'lucide-vue-next'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { authenticate, setToken, setUserInfo, type AuthForm } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
+const currentYear = new Date().getFullYear()
 
 const loginForm = reactive<AuthForm>({
   username: '',

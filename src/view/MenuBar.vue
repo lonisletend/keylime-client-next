@@ -1,18 +1,18 @@
 <template>
-  <div class="w-full h-full flex flex-col bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-    <!-- 顶部 Logo 与折叠按钮 -->
+  <div class="w-full h-full flex flex-col bg-background rounded-2xl border border-border/80 shadow-2xs overflow-hidden">
+    <!-- 顶部 Logo 与折叠按钮（统一 56px 水平基线） -->
     <div
-      class="h-[56px] flex items-center flex-shrink-0 border-b border-slate-100"
+      class="h-14 flex items-center flex-shrink-0 border-b border-border-subtle"
       :class="props.collapsed ? 'justify-center px-2' : 'justify-between px-4'"
     >
       <div v-if="!props.collapsed" class="flex items-center min-w-0">
         <img src="@/assets/logo.png" alt="Logo" class="h-7 w-7 flex-shrink-0" />
-        <span class="ml-2 text-xl font-semibold text-slate-900 truncate">Keylime</span>
+        <span class="ml-2 text-lg font-semibold tracking-tight text-foreground truncate">Keylime</span>
       </div>
       <Button
         variant="ghost"
         size="icon"
-        class="h-8 w-8 text-slate-500 hover:text-slate-900 flex-shrink-0"
+        class="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0 cursor-pointer"
         :title="props.collapsed ? '展开侧边栏' : '收起侧边栏'"
         @click="toggleSidebar"
       >
@@ -23,36 +23,38 @@
 
     <!-- 分类与模式导航 -->
     <div class="flex-1 overflow-y-auto overflow-x-hidden">
-      <ul :class="props.collapsed ? 'p-2 space-y-2' : 'p-3 space-y-1.5'">
+      <ul :class="props.collapsed ? 'p-2 space-y-1.5' : 'p-3 space-y-1'">
         <li>
           <Button
             variant="ghost"
             :class="[
-              'w-full cursor-pointer hover:bg-slate-100',
+              'w-full cursor-pointer transition-colors',
               props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
-              allActive ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+              allActive
+                ? 'bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand font-medium'
+                : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
             ]"
             title="全部计划"
             @click="selectAll"
           >
-            <HomeIcon :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
+            <HomeIcon :class="['w-4 h-4 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
             <span v-if="!props.collapsed" class="truncate">全部计划</span>
           </Button>
         </li>
 
         <li>
-          <div class="h-[1px] bg-slate-100 my-2" />
+          <div class="h-px bg-border-subtle my-2" />
         </li>
 
         <template v-if="categoriesLoading">
           <li class="flex items-center justify-center py-4">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-slate-400" />
-            <span v-if="!props.collapsed" class="ml-2 text-xs text-slate-500">加载中...</span>
+            <Loader2 class="animate-spin h-4 w-4 text-brand" />
+            <span v-if="!props.collapsed" class="ml-2 text-xs text-muted-foreground">加载中...</span>
           </li>
         </template>
         <template v-else-if="categories.length === 0">
           <li v-if="!props.collapsed" class="text-center py-3">
-            <span class="text-xs text-slate-400">暂无分类</span>
+            <span class="text-xs text-muted-foreground">暂无分类</span>
           </li>
         </template>
         <template v-else>
@@ -60,35 +62,45 @@
             <Button
               variant="ghost"
               :class="[
-                'w-full cursor-pointer hover:bg-slate-100',
+                'w-full cursor-pointer transition-colors',
                 props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
-                selectedCategoryId === cat.id ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+                selectedCategoryId === cat.id
+                  ? 'bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand font-medium'
+                  : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
               ]"
               :title="cat.name"
               @click="selectCategory(cat.id)"
             >
-              <FolderIcon :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
-              <span v-if="!props.collapsed" class="truncate">{{ cat.name }}</span>
+              <span
+                :class="[
+                  'w-2 h-2 rounded-full flex-shrink-0',
+                  getCategoryDotClass(cat.id),
+                  props.collapsed ? '' : 'mr-2.5',
+                ]"
+              />
+              <span v-if="!props.collapsed" class="truncate flex-1 text-left">{{ cat.name }}</span>
             </Button>
           </li>
         </template>
 
         <li>
-          <div class="h-[1px] bg-slate-100 my-2" />
+          <div class="h-px bg-border-subtle my-2" />
         </li>
 
         <li>
           <Button
             variant="ghost"
             :class="[
-              'w-full cursor-pointer hover:bg-slate-100',
+              'w-full cursor-pointer transition-colors',
               props.collapsed ? 'justify-center px-0 h-10' : 'justify-start h-10 px-3 text-sm',
-              scheduleActive ? 'bg-slate-100 text-slate-900 font-medium' : 'text-slate-600',
+              scheduleActive
+                ? 'bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand font-medium'
+                : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
             ]"
             title="日程视图"
             @click="selectSchedule"
           >
-            <CalendarCheck :class="['w-5 h-5 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
+            <CalendarCheck :class="['w-4 h-4 flex-shrink-0', props.collapsed ? '' : 'mr-2.5']" />
             <span v-if="!props.collapsed" class="truncate">日程视图</span>
           </Button>
         </li>
@@ -96,44 +108,54 @@
     </div>
 
     <!-- 底部用户信息 -->
-    <div class="border-t border-slate-100 flex-shrink-0" :class="props.collapsed ? 'p-2 flex justify-center' : 'p-3'">
+    <div class="border-t border-border-subtle flex-shrink-0" :class="props.collapsed ? 'p-2 flex justify-center' : 'p-3'">
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <button
             type="button"
-            class="flex items-center rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            class="flex items-center rounded-lg hover:bg-subtle transition-colors cursor-pointer"
             :class="props.collapsed ? 'justify-center h-10 w-10' : 'w-full px-2 py-2'"
             :title="userInfo.username || '账户'"
           >
             <img
               v-if="userInfo.gravatar && !avatarFailed"
               :src="userInfo.gravatar"
-              class="w-8 h-8 rounded-full border border-slate-200 flex-shrink-0 object-cover"
+              class="w-8 h-8 rounded-full border border-border flex-shrink-0 object-cover"
               alt="avatar"
               @error="avatarFailed = true"
             />
             <div
               v-else
-              class="w-8 h-8 rounded-full bg-green-100 text-green-700 font-semibold text-sm flex items-center justify-center flex-shrink-0"
+              class="w-8 h-8 rounded-full bg-brand-soft text-brand font-semibold text-sm flex items-center justify-center flex-shrink-0"
             >
               {{ userInitial }}
             </div>
 
             <template v-if="!props.collapsed">
               <div class="flex-1 min-w-0 ml-2.5 text-left">
-                <div class="font-medium text-sm text-slate-900 truncate">{{ userInfo.username || '用户' }}</div>
-                <div v-if="userInfo.email" class="text-xs text-slate-400 truncate">{{ userInfo.email }}</div>
+                <div class="font-medium text-sm text-foreground truncate">{{ userInfo.username || '用户' }}</div>
+                <div v-if="userInfo.email" class="text-xs text-muted-foreground truncate">{{ userInfo.email }}</div>
               </div>
-              <EllipsisVertical class="w-4 h-4 text-slate-400 flex-shrink-0 ml-1" />
+              <EllipsisVertical class="w-4 h-4 text-muted-foreground flex-shrink-0 ml-1" />
             </template>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent :align="props.collapsed ? 'start' : 'end'" side="top" class="w-40">
+        <DropdownMenuContent :align="props.collapsed ? 'start' : 'end'" side="top" class="w-44">
+          <DropdownMenuItem class="cursor-pointer" @select.prevent="cycleThemeMode">
+            <Monitor v-if="themeMode === 'system'" class="w-4 h-4 mr-2" />
+            <Sun v-else-if="themeMode === 'light'" class="w-4 h-4 mr-2" />
+            <Moon v-else class="w-4 h-4 mr-2" />
+            <span>主题：{{ themeModeLabel }}</span>
+          </DropdownMenuItem>
           <DropdownMenuItem @click="goToProfile" class="cursor-pointer">
             <SettingsIcon class="w-4 h-4 mr-2" />
             设置与账户
           </DropdownMenuItem>
-          <DropdownMenuItem @click="handleLogout" class="cursor-pointer text-red-600 focus:text-red-600">
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            @click="handleLogout"
+            class="cursor-pointer text-rose-600 focus:text-rose-600 dark:text-rose-400 dark:focus:text-rose-400"
+          >
             <LogOutIcon class="w-4 h-4 mr-2" />
             退出登录
           </DropdownMenuItem>
@@ -148,7 +170,6 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import {
-  FolderIcon,
   HomeIcon,
   CalendarCheck,
   EllipsisVertical,
@@ -156,11 +177,23 @@ import {
   LogOutIcon,
   PanelLeftClose,
   PanelLeftOpen,
+  Loader2,
+  Monitor,
+  Sun,
+  Moon,
 } from 'lucide-vue-next'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
 import { useCategories } from '@/composables/useCategories'
 import { useLayoutMode } from '@/composables/useLayoutMode'
+import { useTheme } from '@/composables/useTheme'
+import { getCategoryDotClass } from '@/constants/ui'
 
 interface Props {
   collapsed?: boolean
@@ -174,6 +207,7 @@ const router = useRouter()
 const route = useRoute()
 const { toggleSidebar } = useLayoutMode()
 const { categories, categoriesLoading, loadCategories, resetCategories } = useCategories()
+const { themeMode, themeModeLabel, cycleThemeMode } = useTheme()
 
 const userInfo = ref<User>({})
 const avatarFailed = ref(false)

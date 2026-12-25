@@ -1,167 +1,194 @@
 <template>
   <div
-    class="w-full flex flex-col bg-white overflow-hidden"
+    class="w-full flex flex-col bg-background overflow-hidden"
     :class="props.showBack ? 'h-[calc(100dvh-3rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]' : 'h-full'"
   >
-    <!-- 移动端顶部固定返回栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+    <!-- 移动端顶部固定返回栏（不透明背景，消除 iOS 26 顶部模糊） -->
     <header
       v-if="props.showBack"
-      class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100"
+      class="fixed top-0 inset-x-0 z-30 bg-background pt-safe border-b border-border-subtle"
     >
       <div class="max-w-3xl mx-auto h-12 px-3 flex items-center justify-between gap-2">
         <Button
           variant="ghost"
-          size="sm"
-          class="h-9 px-2 text-slate-600 flex-shrink-0"
+          size="icon"
+          class="h-9 w-9 -ml-1 text-foreground cursor-pointer"
+          title="返回"
           @click="handleBack"
         >
-          <ChevronLeft class="h-5 w-5 mr-0.5" />
-          返回日程
+          <ChevronLeft class="h-5 w-5" />
+          <span class="sr-only">返回</span>
         </Button>
 
-        <div class="flex items-center gap-1.5 flex-shrink-0">
+        <div class="flex items-center gap-1 flex-shrink-0">
           <Button
             variant="ghost"
             size="icon"
-            class="h-9 w-9"
-            :class="showPomodoroTimer ? 'bg-emerald-50 text-[#42B983]' : 'text-slate-600'"
+            class="h-9 w-9 cursor-pointer"
+            :class="showPomodoroTimer ? 'bg-brand-soft text-brand' : 'text-muted-foreground hover:text-foreground'"
             title="番茄钟"
             @click="togglePomodoroTimer"
           >
-            <Clock class="w-4 h-4" />
+            <Clock class="w-[18px] h-[18px]" />
+            <span class="sr-only">番茄钟</span>
           </Button>
 
           <Button
-            variant="outline"
-            size="sm"
-            class="h-9 px-2.5"
+            variant="ghost"
+            size="icon"
+            class="relative h-9 w-9 cursor-pointer"
+            :class="saveStatus === 'pending' ? 'text-foreground' : 'text-muted-foreground'"
+            :title="saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存'"
             :disabled="!scheduleItem.taskId || saveStatus === 'saving' || saveStatus === 'saved'"
             @click="manualSave"
           >
-            <Save class="w-3.5 h-3.5 mr-1" />
-            <span class="text-xs">{{ saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存' }}</span>
+            <Loader2 v-if="saveStatus === 'saving'" class="w-[18px] h-[18px] animate-spin text-brand" />
+            <Save v-else class="w-[18px] h-[18px]" />
+            <span
+              v-if="saveStatus === 'pending'"
+              class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500"
+            />
+            <span class="sr-only">{{ saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存' }}</span>
           </Button>
 
           <Button
-            variant="outline"
+            v-if="scheduleItem.taskId && !isCompleted"
             size="sm"
-            class="h-9 px-2.5"
-            :disabled="!scheduleItem.taskId || isCompleted || loading"
+            class="h-8 px-2.5 text-xs ml-1 cursor-pointer"
+            :disabled="loading"
             @click="markAsCompleted"
           >
-            <Check class="w-4 h-4 mr-1" />
-            <span class="text-xs">{{ isCompleted ? '已完成' : '完成' }}</span>
+            <Check class="w-3.5 h-3.5" />
+            <span>完成</span>
           </Button>
         </div>
+      </div>
+    </header>
+
+    <!-- 桌面端顶栏（统一 56px 水平基线） -->
+    <header
+      v-if="!props.showBack && props.taskId && !error && scheduleItem.taskId"
+      class="h-14 px-6 border-b border-border-subtle flex items-center justify-between gap-3 flex-shrink-0"
+    >
+      <h1 class="text-lg font-semibold text-foreground truncate min-w-0 flex-1">
+        {{ scheduleItem.taskTitle }}
+      </h1>
+
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <Loader2 v-if="loading" class="animate-spin h-4 w-4 text-brand" />
+
+        <Transition
+          enter-active-class="transition-all duration-200 ease-out"
+          enter-from-class="opacity-0 scale-95"
+          enter-to-class="opacity-100 scale-100"
+          leave-active-class="transition-all duration-150 ease-in"
+          leave-from-class="opacity-100 scale-100"
+          leave-to-class="opacity-0 scale-95"
+        >
+          <div v-show="showPomodoroTimer">
+            <PomodoroTimer :task-id="scheduleItem.taskId" :task-title="scheduleItem.taskTitle" />
+          </div>
+        </Transition>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          class="h-9 w-9 cursor-pointer"
+          :class="showPomodoroTimer ? 'bg-brand-soft text-brand' : 'text-muted-foreground hover:text-foreground'"
+          title="番茄钟"
+          @click="togglePomodoroTimer"
+        >
+          <Clock class="w-4 h-4" />
+        </Button>
+
+        <Button
+          :variant="isCompleted ? 'outline' : 'default'"
+          class="h-9 flex items-center gap-1.5 cursor-pointer"
+          :disabled="!scheduleItem.taskId || isCompleted || loading"
+          @click="markAsCompleted"
+        >
+          <Check class="w-4 h-4" />
+          <span>{{ isCompleted ? '已完成' : '完成' }}</span>
+        </Button>
       </div>
     </header>
 
     <!-- 移动端展开式番茄钟条 -->
     <div
       v-if="props.showBack && showPomodoroTimer"
-      class="flex items-center justify-center px-4 py-2 border-b border-slate-100 bg-slate-50/70 flex-shrink-0"
+      class="flex items-center justify-center px-4 py-2 border-b border-border-subtle bg-subtle/60 flex-shrink-0"
     >
       <PomodoroTimer :task-id="scheduleItem.taskId" :task-title="scheduleItem.taskTitle" />
     </div>
 
+    <!-- 无选中任务空态（不再渲染假标题和空 Vditor） -->
+    <div v-if="!props.taskId" class="flex-1 flex items-center justify-center">
+      <StateView
+        type="empty"
+        title="请选择一个任务"
+        description="从左侧日程列表中选择任务查看详情与记录内容"
+      />
+    </div>
+
+    <!-- 首次加载状态 -->
+    <div v-else-if="loading && !scheduleItem.taskId" class="flex-1 flex items-center justify-center">
+      <StateView type="loading" title="加载任务详情..." />
+    </div>
+
     <!-- 错误状态 -->
-    <div v-if="error" class="flex items-center justify-center py-12 px-4 flex-1">
-      <div class="text-center">
-        <div class="text-red-500 text-sm mb-2">{{ error }}</div>
-        <div v-if="props.taskId" class="text-slate-500 text-xs">任务ID: {{ props.taskId }}</div>
-      </div>
+    <div v-else-if="error" class="flex-1 flex items-center justify-center">
+      <StateView
+        type="error"
+        title="获取任务详情失败"
+        :description="error"
+      />
     </div>
 
     <!-- 正常内容 -->
-    <div v-else class="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-3 sm:pt-5 pb-3">
-      <!-- 1. 任务标题与桌面操作栏 -->
-      <div class="flex items-center justify-between gap-3 mb-3 flex-shrink-0">
-        <h1 class="text-xl sm:text-2xl font-semibold text-slate-900 flex-1 min-w-0 break-words line-clamp-2">
-          {{ scheduleItem.taskTitle }}
-        </h1>
+    <div v-else class="flex-1 min-h-0 flex flex-col px-4 sm:px-6 pt-3 sm:pt-4 pb-3">
+      <!-- 移动端标题 -->
+      <h1
+        v-if="props.showBack"
+        class="text-lg font-semibold text-foreground break-words line-clamp-2 mb-2.5 flex-shrink-0"
+      >
+        {{ scheduleItem.taskTitle }}
+      </h1>
 
-        <div v-if="!props.showBack" class="flex items-center gap-2 flex-shrink-0">
-          <div v-if="loading" class="flex items-center gap-1.5">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600" />
-            <span class="text-slate-500 text-xs">加载中</span>
-          </div>
-
-          <Transition
-            enter-active-class="transition-all duration-200 ease-out"
-            enter-from-class="opacity-0 scale-95"
-            enter-to-class="opacity-100 scale-100"
-            leave-active-class="transition-all duration-150 ease-in"
-            leave-from-class="opacity-100 scale-100"
-            leave-to-class="opacity-0 scale-95"
-          >
-            <div v-show="showPomodoroTimer">
-              <PomodoroTimer :task-id="scheduleItem.taskId" :task-title="scheduleItem.taskTitle" />
-            </div>
-          </Transition>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            class="h-9 w-9"
-            :class="showPomodoroTimer ? 'bg-emerald-50 text-[#42B983]' : 'text-slate-600'"
-            title="番茄钟"
-            @click="togglePomodoroTimer"
-          >
-            <Clock class="w-4 h-4" />
-          </Button>
-
-          <Button
-            variant="outline"
-            class="h-9 flex items-center gap-1.5"
-            :disabled="!scheduleItem.taskId || isCompleted || loading"
-            @click="markAsCompleted"
-          >
-            <Check class="w-4 h-4" />
-            <span>{{ isCompleted ? '已完成' : '完成' }}</span>
-          </Button>
-        </div>
-      </div>
-
-      <!-- 2. 任务元信息（移动端紧凑标签行，留出更多编辑空间） -->
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 text-xs sm:text-sm text-slate-600 flex-shrink-0">
-        <span
-          class="px-2.5 py-0.5 font-medium rounded-full"
-          :class="isCompleted ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
-        >
-          {{ scheduleItem.statusName }}
-        </span>
-        <span v-if="scheduleItem.planTitle" class="text-slate-500 truncate max-w-[200px]">
+      <!-- 任务元信息 -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 text-xs text-muted-foreground flex-shrink-0 tabular-nums">
+        <StatusBadge :tone="getTaskStatusMeta(scheduleItem.status).tone" size="sm">
+          {{ scheduleItem.statusName || getTaskStatusMeta(scheduleItem.status).label }}
+        </StatusBadge>
+        <span v-if="scheduleItem.planTitle" class="truncate max-w-[200px]">
           计划：{{ scheduleItem.planTitle }}
         </span>
-        <span class="text-slate-500">
-          创建：{{ formatDateTime(scheduleItem.ct) }}
-        </span>
-        <span v-if="isCompleted && scheduleItem.complTime" class="text-slate-500">
+        <span>创建：{{ formatDateTime(scheduleItem.ct) }}</span>
+        <span v-if="isCompleted && scheduleItem.complTime">
           完成：{{ formatDateTime(scheduleItem.complTime) }}
         </span>
       </div>
 
-      <!-- 3. Markdown 内容编辑区 -->
+      <!-- Markdown 内容编辑区 -->
       <div class="flex-1 flex flex-col min-h-0">
         <div v-if="!props.showBack" class="flex items-center justify-between mb-2 flex-shrink-0">
-          <label class="text-sm font-medium text-slate-700">任务内容</label>
+          <label class="text-sm font-medium text-foreground">任务内容</label>
           <div class="flex items-center gap-2">
             <div
               class="w-2 h-2 rounded-full"
               :class="{
-                'bg-green-500': saveStatus === 'saved',
-                'bg-orange-500': saveStatus === 'pending',
+                'bg-emerald-500': saveStatus === 'saved',
+                'bg-amber-500': saveStatus === 'pending',
                 'bg-blue-500': saveStatus === 'saving',
               }"
               :title="saveStatus === 'saved' ? '已保存' : saveStatus === 'pending' ? '待保存' : '保存中'"
             />
-            <span class="text-xs text-slate-500">
+            <span class="text-xs text-muted-foreground">
               {{ saveStatus === 'saved' ? '已保存' : saveStatus === 'pending' ? '待保存' : '保存中...' }}
             </span>
             <Button
               variant="outline"
               size="sm"
-              class="h-7 px-2.5 text-xs"
+              class="h-7 px-2.5 text-xs cursor-pointer"
               :disabled="!scheduleItem.taskId || saveStatus === 'saving' || saveStatus === 'saved'"
               @click="manualSave"
             >
@@ -183,12 +210,15 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue'
-import { Check, ChevronLeft, Clock, Save } from 'lucide-vue-next'
+import { Check, ChevronLeft, Clock, Loader2, Save } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
 import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
+import StateView from '@/components/custom/StateView.vue'
+import StatusBadge from '@/components/custom/StatusBadge.vue'
 import { getTaskById, updateTask, completeTask } from '@/api'
 import { usePomodoro } from '@/composables/usePomodoro'
+import { getTaskStatusMeta } from '@/constants/ui'
 import { toast } from 'vue-sonner'
 
 interface Props {
@@ -225,13 +255,13 @@ const defaultTaskData = {
   planId: null as number | null,
   planTitle: '',
   taskId: null as number | null,
-  taskTitle: '请选择一个任务',
+  taskTitle: '',
   categoryId: null as number | null,
   categoryName: '',
   time: Date.now(),
   status: 0,
-  statusName: '未选择',
-  content: '请从任务列表中选择一个任务来查看详情...',
+  statusName: '',
+  content: '',
   ct: Date.now(),
   complTime: null as number | null,
 }
@@ -313,20 +343,6 @@ const togglePomodoroTimer = () => {
   showPomodoroTimer.value = !showPomodoroTimer.value
 }
 
-const getStatusName = (status: string | number | undefined): string => {
-  switch (Number(status)) {
-    case 0:
-      return '未完成'
-    case 1:
-    case 5:
-      return '已完成'
-    case 2:
-      return '日程中'
-    default:
-      return '未知状态'
-  }
-}
-
 watch(
   () => props.taskId,
   async (newTaskId, oldTaskId) => {
@@ -356,7 +372,7 @@ watch(
             categoryName: taskData.categoryName || '',
             time: taskData.scheduleTime ? taskData.scheduleTime * 1000 : Date.now(),
             status: typeof taskData.status === 'number' ? taskData.status : parseInt(String(taskData.status || 0), 10),
-            statusName: getStatusName(taskData.status),
+            statusName: getTaskStatusMeta(taskData.status).label,
             content: taskData.content || '',
             ct: taskData.ct || Date.now(),
             complTime: taskData.complTime || null,
@@ -467,4 +483,17 @@ const markAsCompleted = async () => {
     }
   }
 }
+
+const syncTaskStatus = (targetTaskId: number, status: number) => {
+  if (scheduleItem.value.id === targetTaskId) {
+    const finished = status === 1 || status === 5
+    scheduleItem.value.status = finished ? 5 : 2
+    scheduleItem.value.statusName = finished ? '已完成' : '日程中'
+    scheduleItem.value.complTime = finished ? Date.now() : null
+  }
+}
+
+defineExpose({
+  syncTaskStatus,
+})
 </script>

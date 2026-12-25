@@ -58,32 +58,35 @@ function handleRowClick() {
 
 <template>
   <div
-    class="flex items-center justify-between gap-2 px-2 sm:px-3 py-2 bg-white border border-slate-200 rounded-lg hover:bg-gray-50 hover:border-slate-300 transition-colors"
+    class="flex items-center justify-between gap-2 px-2 sm:px-3 py-2 bg-card border border-border rounded-lg hover:bg-subtle/70 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
     :class="props.task.scheduleTime ? 'cursor-pointer' : ''"
     @click="handleRowClick"
   >
     <!-- 左侧 40x40 快捷完成热区 -->
     <button
       type="button"
-      class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-slate-100 active:bg-slate-200"
+      class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-subtle active:bg-accent cursor-pointer"
       :title="isFinished ? '标记为未完成' : '标记为已完成'"
       :aria-label="isFinished ? '标记为未完成' : '标记为已完成'"
       @click.stop="emit('toggle-complete', props.task)"
     >
-      <CircleCheckBig v-if="isFinished" class="h-5 w-5 text-[#42B983]" />
-      <CalendarClock v-else-if="isScheduling" class="h-5 w-5 text-blue-600" />
-      <Circle v-else class="h-5 w-5 text-[#FFA62F]" />
+      <CircleCheckBig v-if="isFinished" class="h-5 w-5 text-brand" />
+      <CalendarClock v-else-if="isScheduling" class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+      <Circle v-else class="h-5 w-5 text-amber-500" />
     </button>
 
     <!-- 中部标题与排期时间 -->
     <div class="flex-1 min-w-0 py-1">
       <div
         class="text-sm sm:text-[15px] leading-snug break-words line-clamp-2"
-        :class="isFinished ? 'text-slate-400 line-through' : 'text-slate-800'"
+        :class="isFinished ? 'text-muted-foreground line-through' : 'text-foreground'"
       >
         {{ props.task.title }}
       </div>
-      <div v-if="props.task.scheduleTime" class="mt-0.5 flex items-center gap-1.5 text-xs text-blue-600/90">
+      <div
+        v-if="props.task.scheduleTime"
+        class="mt-0.5 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 tabular-nums"
+      >
         <CalendarClock class="h-3 w-3 flex-shrink-0" />
         <span>{{ formattedScheduleTime }}</span>
       </div>
@@ -95,7 +98,7 @@ function handleRowClick() {
         <Button
           variant="ghost"
           size="icon"
-          class="h-9 w-9 flex-shrink-0 text-slate-500 hover:text-slate-900"
+          class="h-9 w-9 flex-shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
           @click.stop
         >
           <EllipsisVertical class="h-4 w-4" />
@@ -105,7 +108,7 @@ function handleRowClick() {
       <DropdownMenuContent align="end" class="w-40" @click.stop>
         <DropdownMenuItem @click="emit('toggle-complete', props.task)" class="cursor-pointer">
           <LoaderCircle v-if="isFinished" class="mr-2 h-4 w-4" />
-          <CircleCheckBig v-else class="mr-2 h-4 w-4 text-[#42B983]" />
+          <CircleCheckBig v-else class="mr-2 h-4 w-4 text-brand" />
           {{ isFinished ? '标记未完成' : '标记已完成' }}
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -132,7 +135,7 @@ function handleRowClick() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           @click="emit('delete', props.task)"
-          class="cursor-pointer text-red-600 focus:text-red-600"
+          class="cursor-pointer text-rose-600 focus:text-rose-600 dark:text-rose-400 dark:focus:text-rose-400"
         >
           <Trash2 class="mr-2 h-4 w-4" />
           删除

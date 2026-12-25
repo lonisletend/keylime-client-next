@@ -1,14 +1,14 @@
 <template>
-  <div class="w-full bg-white flex flex-col min-w-0" :class="isDesktop ? 'h-full' : ''">
-    <!-- 移动端顶部固定栏（不透明纯白，消除 iOS 26 顶部模糊） -->
-    <header v-if="isMobile" class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100">
+  <div class="w-full bg-background flex flex-col min-w-0" :class="isDesktop ? 'h-full' : ''">
+    <!-- 移动端顶部固定栏（不透明背景，消除 iOS 26 顶部模糊） -->
+    <header v-if="isMobile" class="fixed top-0 inset-x-0 z-30 bg-background pt-safe border-b border-border-subtle">
       <div class="max-w-3xl mx-auto h-12 px-4 flex items-center justify-between">
-        <h1 class="text-lg font-semibold text-slate-900">日程</h1>
+        <h1 class="text-base font-semibold text-foreground">日程</h1>
         <Button
           v-if="!isToday"
           variant="ghost"
           size="sm"
-          class="h-8 text-xs text-emerald-700"
+          class="h-8 text-xs text-brand hover:text-brand"
           @click="goToToday"
         >
           回到今天
@@ -16,18 +16,20 @@
       </div>
     </header>
 
-    <!-- 日期选择区域 -->
-    <div class="px-4 pt-3 lg:pt-4 pb-3 flex items-center justify-center gap-2 flex-shrink-0">
-      <Button variant="outline" size="icon" class="h-10 w-10 flex-shrink-0" @click="goToPreviousDay">
+    <!-- 桌面端顶栏（统一 56px 水平基线） -->
+    <header
+      v-if="isDesktop"
+      class="h-14 px-4 border-b border-border-subtle flex items-center justify-center gap-2 flex-shrink-0"
+    >
+      <Button variant="outline" size="icon" class="h-9 w-9 flex-shrink-0 cursor-pointer" @click="goToPreviousDay">
         <ChevronLeft class="h-4 w-4" />
         <span class="sr-only">前一天</span>
       </Button>
 
-      <!-- 桌面端 Popover 日历 -->
-      <Popover v-if="isDesktop" v-model:open="isPopoverOpen">
+      <Popover v-model:open="isPopoverOpen">
         <PopoverTrigger as-child>
-          <Button variant="outline" class="flex-1 max-w-[240px] h-10 justify-center font-normal">
-            <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0" />
+          <Button variant="outline" class="flex-1 max-w-[230px] h-9 justify-center font-normal tabular-nums cursor-pointer">
+            <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <span class="truncate">{{ formatDate(selectedDate) }}</span>
           </Button>
         </PopoverTrigger>
@@ -35,20 +37,41 @@
           <Calendar
             :model-value="selectedCalendarDate"
             initial-focus
-            v-bind="chineseLocale"
+            v-bind="CHINESE_CALENDAR_LOCALE"
             @update:model-value="handleDateSelect"
           />
         </PopoverContent>
       </Popover>
 
-      <!-- 移动端底部抽屉日历 -->
+      <Button variant="outline" size="icon" class="h-9 w-9 flex-shrink-0 cursor-pointer" @click="goToNextDay">
+        <ChevronRight class="h-4 w-4" />
+        <span class="sr-only">后一天</span>
+      </Button>
+
       <Button
-        v-else
+        v-if="!isToday"
+        variant="ghost"
+        size="sm"
+        class="h-9 px-2.5 text-xs text-brand hover:text-brand flex-shrink-0 cursor-pointer"
+        @click="goToToday"
+      >
+        今天
+      </Button>
+    </header>
+
+    <!-- 移动端日期选择区域 -->
+    <div v-if="isMobile" class="px-4 pt-3 pb-2.5 flex items-center justify-center gap-2 flex-shrink-0">
+      <Button variant="outline" size="icon" class="h-10 w-10 flex-shrink-0" @click="goToPreviousDay">
+        <ChevronLeft class="h-4 w-4" />
+        <span class="sr-only">前一天</span>
+      </Button>
+
+      <Button
         variant="outline"
-        class="flex-1 max-w-[260px] h-10 justify-center font-normal"
+        class="flex-1 max-w-[260px] h-10 justify-center font-normal tabular-nums"
         @click="isPopoverOpen = true"
       >
-        <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0" />
+        <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-muted-foreground" />
         <span class="truncate">{{ formatDate(selectedDate) }}</span>
       </Button>
 
@@ -56,42 +79,40 @@
         <ChevronRight class="h-4 w-4" />
         <span class="sr-only">后一天</span>
       </Button>
-
-      <Button
-        v-if="isDesktop && !isToday"
-        variant="ghost"
-        size="sm"
-        class="h-10 px-2.5 text-xs text-emerald-700 flex-shrink-0"
-        @click="goToToday"
-      >
-        今天
-      </Button>
     </div>
 
     <!-- 分类过滤与刷新 -->
-    <div class="px-4 pb-3 flex items-center gap-2 flex-shrink-0 border-b border-slate-100">
+    <div class="px-4 py-2.5 flex items-center gap-2 flex-shrink-0 border-b border-border-subtle">
       <div class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-        <span v-if="categoryList.length === 0" class="text-xs text-slate-400">当日暂无分类筛选</span>
+        <span v-if="categoryList.length === 0" class="text-xs text-muted-foreground">当日暂无分类筛选</span>
         <button
           v-for="category in categoryList"
           :key="category.id"
           type="button"
-          class="flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs sm:text-sm border transition-colors whitespace-nowrap"
+          class="flex-shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer"
           :class="
             selectedCategoryIds.includes(category.id.toString())
-              ? 'bg-slate-900 border-slate-900 text-white font-medium'
-              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              ? 'bg-primary border-primary text-primary-foreground'
+              : 'bg-card border-border text-muted-foreground hover:bg-subtle hover:text-foreground'
           "
           @click="toggleCategorySelection(category.id.toString())"
         >
-          {{ category.name }}
+          <span
+            class="w-1.5 h-1.5 rounded-full shrink-0"
+            :class="
+              selectedCategoryIds.includes(category.id.toString())
+                ? 'bg-white/80'
+                : getCategoryDotClass(category.id)
+            "
+          />
+          <span>{{ category.name }}</span>
         </button>
       </div>
 
       <Button
         variant="outline"
         size="icon"
-        class="h-9 w-9 flex-shrink-0"
+        class="h-9 w-9 flex-shrink-0 cursor-pointer"
         title="刷新日程任务"
         :disabled="loading"
         @click="fetchTaskData"
@@ -105,21 +126,31 @@
     <div :class="isDesktop ? 'flex-1 min-h-0 px-4 pt-3 pb-2 overflow-hidden' : 'px-4 pt-3 pb-4'">
       <component :is="isDesktop ? ScrollArea : 'div'" :class="isDesktop ? 'h-full' : 'w-full'">
         <div :class="isDesktop ? 'space-y-5 pr-1 sm:pr-3 pb-4' : 'space-y-5 pb-2'">
-          <div v-if="loading && filteredScheduleTaskInfoList.length === 0" class="flex items-center justify-center py-12">
-            <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-green-600" />
-            <span class="ml-2 text-slate-600 text-sm">加载中...</span>
-          </div>
+          <StateView
+            v-if="loading && filteredScheduleTaskInfoList.length === 0"
+            type="loading"
+            title="加载日程中..."
+          />
 
-          <div v-else-if="error" class="text-center py-10">
-            <div class="text-red-500 text-sm mb-3">{{ error }}</div>
-            <Button variant="outline" size="sm" @click="fetchTaskData">重试</Button>
-          </div>
+          <StateView
+            v-else-if="error"
+            type="error"
+            title="获取日程失败"
+            :description="error"
+            action-label="重试"
+            @action="fetchTaskData"
+          />
 
-          <div v-else-if="filteredScheduleTaskInfoList.length === 0" class="text-center text-slate-400 py-12 text-sm">
-            <div class="text-2xl mb-2">📅</div>
-            <p v-if="selectedCategoryIds.length === 0">暂无日程中任务</p>
-            <p v-else>无所选分类的日程任务</p>
-          </div>
+          <StateView
+            v-else-if="filteredScheduleTaskInfoList.length === 0"
+            type="empty"
+            :title="selectedCategoryIds.length === 0 ? '暂无日程中任务' : '无所选分类的日程任务'"
+            :description="selectedCategoryIds.length === 0 ? '可以在计划详情中将任务安排到这一天' : '尝试勾选其他分类筛选'"
+          >
+            <template #icon>
+              <CalendarIcon class="h-5 w-5" />
+            </template>
+          </StateView>
 
           <template v-else>
             <div
@@ -127,68 +158,68 @@
               :key="timeGroup.scheduleTime"
               class="space-y-2.5"
             >
-              <!-- 时间分组标题 -->
+              <!-- 时间分组标题（不透明背景） -->
               <div
-                class="flex items-center gap-2 sticky bg-white py-1.5 z-10"
+                class="flex items-center gap-2 sticky bg-background py-1.5 z-10"
                 :class="isDesktop ? 'top-0' : 'top-[calc(3rem+env(safe-area-inset-top,0px))]'"
               >
-                <div class="w-1 h-4 rounded-sm" :class="getTimeStatusColor(timeGroup.scheduleTime)" />
-                <h3 class="text-base sm:text-lg font-semibold text-slate-800">
+                <div class="w-1 h-4 rounded-full" :class="getTimeStatusColor(timeGroup.scheduleTime)" />
+                <h3 class="text-sm sm:text-base font-semibold text-foreground tabular-nums">
                   {{ formatTimeShort(timeGroup.scheduleTime * 1000) }}
                 </h3>
               </div>
 
               <!-- 任务卡片 -->
               <div class="space-y-2">
-                <div
+                <SwipeActionCard
                   v-for="task in timeGroup.scheduleTaskList"
                   :key="task.id"
-                  role="button"
-                  tabindex="0"
-                  :class="[
-                    'p-3.5 sm:p-4 rounded-xl border cursor-pointer transition-all duration-150 w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    selectedTaskId === task.id && !isMobile
-                      ? 'bg-slate-100/90 border-slate-300 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs active:bg-slate-50',
-                  ]"
-                  @click="task.id && handleTaskClick(task.id)"
-                  @keydown.enter="task.id && handleTaskClick(task.id)"
+                  :disabled="!task.id"
+                  :open="openSwipeTaskId === task.id"
+                  :loading="isTaskCompleting(task.id)"
+                  :tone="isTaskCompleted(task) ? 'amber' : 'emerald'"
+                  :action-label="isTaskCompleted(task) ? '还原' : '完成'"
+                  :release-label="isTaskCompleted(task) ? '松开还原' : '松开完成'"
+                  :loading-label="isTaskCompleted(task) ? '还原中' : '完成中'"
+                  @update:open="(val) => { openSwipeTaskId = val ? (task.id ?? null) : (openSwipeTaskId === task.id ? null : openSwipeTaskId) }"
+                  @swipe-start="openSwipeTaskId = task.id ?? null"
+                  @action="handleSwipeToggleStatus(task)"
+                  @card-click="task.id && handleCardTap(task.id)"
                 >
-                  <div class="flex items-start justify-between gap-3 w-full">
-                    <div class="flex-1 min-w-0">
-                      <h4 class="font-medium text-slate-900 mb-1.5 break-words line-clamp-2">
-                        {{ task.title }}
-                      </h4>
-                      <div class="flex items-center gap-3 text-xs sm:text-sm text-slate-500 min-w-0">
-                        <span class="flex items-center gap-1.5 flex-shrink-0">
-                          <span
-                            class="w-2 h-2 rounded-full"
-                            :class="
-                              task.categoryId === 1
-                                ? 'bg-green-500'
-                                : task.categoryId === 2
-                                  ? 'bg-purple-500'
-                                  : 'bg-orange-500'
-                            "
-                          />
-                          <span>{{ task.categoryName }}</span>
-                        </span>
-                        <span class="truncate">{{ task.planTitle }}</span>
+                  <div
+                    role="button"
+                    tabindex="0"
+                    :class="[
+                      'p-3.5 sm:p-4 rounded-xl border cursor-pointer transition-all duration-150 w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      selectedTaskId === task.id && !isMobile
+                        ? 'bg-subtle border-slate-300 dark:border-slate-600 shadow-2xs'
+                        : 'bg-card border-border hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs active:bg-subtle/60',
+                    ]"
+                    @keydown.enter="task.id && handleTaskClick(task.id)"
+                  >
+                    <div class="flex items-start justify-between gap-3 w-full">
+                      <div class="flex-1 min-w-0">
+                        <h4
+                          class="font-medium mb-1.5 break-words line-clamp-2"
+                          :class="isTaskCompleted(task) ? 'text-muted-foreground line-through' : 'text-foreground'"
+                        >
+                          {{ task.title }}
+                        </h4>
+                        <div class="flex items-center gap-3 text-xs text-muted-foreground min-w-0">
+                          <span class="flex items-center gap-1.5 flex-shrink-0">
+                            <span :class="['w-2 h-2 rounded-full', getCategoryDotClass(task.categoryId)]" />
+                            <span>{{ task.categoryName }}</span>
+                          </span>
+                          <span class="truncate">{{ task.planTitle }}</span>
+                        </div>
                       </div>
-                    </div>
 
-                    <span
-                      class="px-2 py-0.5 text-xs font-medium rounded-full flex-shrink-0 mt-0.5"
-                      :class="
-                        Number(task.status) === 1 || Number(task.status) === 5
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-amber-50 text-amber-700'
-                      "
-                    >
-                      {{ task.statusName }}
-                    </span>
+                      <StatusBadge :tone="getTaskStatusMeta(task.status).tone" class="mt-0.5">
+                        {{ task.statusName || getTaskStatusMeta(task.status).label }}
+                      </StatusBadge>
+                    </div>
                   </div>
-                </div>
+                </SwipeActionCard>
               </div>
             </div>
           </template>
@@ -206,7 +237,7 @@
       <div class="flex flex-col items-center gap-3 py-1">
         <Calendar
           :model-value="selectedCalendarDate"
-          v-bind="chineseLocale"
+          v-bind="CHINESE_CALENDAR_LOCALE"
           @update:model-value="handleDateSelect"
         />
         <Button variant="outline" class="w-full h-10" @click="goToTodayFromModal">
@@ -228,9 +259,13 @@ import { CalendarDate, type DateValue } from '@internationalized/date'
 import { toast } from 'vue-sonner'
 
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
+import StateView from '@/components/custom/StateView.vue'
+import StatusBadge from '@/components/custom/StatusBadge.vue'
+import SwipeActionCard from '@/components/custom/SwipeActionCard.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
+import { CHINESE_CALENDAR_LOCALE, getCategoryDotClass, getTaskStatusMeta } from '@/constants/ui'
 import { formatTimeShort } from '@/utils/index'
-import { getTaskList, type TaskQueryParam, type Task, type Category } from '@/api'
+import { getTaskList, completeTask, cancelTask, type TaskQueryParam, type Task, type Category } from '@/api'
 
 interface ScheduleGroup {
   scheduleTime: number
@@ -252,6 +287,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   'select-change': [taskId: number | null]
   'date-change': [dayStartSeconds: number]
+  'task-status-change': [payload: { taskId: number; status: number }]
 }>()
 
 const { isDesktop, isMobile } = useLayoutMode()
@@ -274,10 +310,16 @@ const taskList = ref<Task[]>([])
 const categoryList = ref<Category[]>([])
 const scheduleTaskInfoList = ref<ScheduleGroup[]>([])
 const selectedTaskId = ref<number | null>(null)
+const openSwipeTaskId = ref<number | null>(null)
+const completingTaskIds = ref<Set<number>>(new Set())
 
-const chineseLocale = {
-  locale: 'zh-CN',
-  weekStartsOn: 1 as const,
+const isTaskCompleted = (task: Task): boolean => {
+  const status = Number(task.status)
+  return status === 1 || status === 5
+}
+
+const isTaskCompleting = (taskId?: number): boolean => {
+  return !!taskId && completingTaskIds.value.has(taskId)
 }
 
 const selectedCalendarDate = computed(() => {
@@ -288,20 +330,6 @@ const selectedCalendarDate = computed(() => {
 const isToday = computed(() => {
   return getDayStartSeconds(selectedDate.value) === getDayStartSeconds(new Date())
 })
-
-const getStatusName = (status: string | number | undefined): string => {
-  switch (Number(status)) {
-    case 0:
-      return '未完成'
-    case 1:
-    case 5:
-      return '已完成'
-    case 2:
-      return '日程中'
-    default:
-      return '未知状态'
-  }
-}
 
 const extractCategories = (tasks: Task[]) => {
   const categoryMap = new Map<number, Category>()
@@ -327,7 +355,7 @@ const groupTasksByTime = (tasks: Task[]) => {
       }
       timeGroupMap.get(timeKey)!.push({
         ...task,
-        statusName: getStatusName(task.status),
+        statusName: getTaskStatusMeta(task.status).label,
       })
     }
   })
@@ -400,6 +428,7 @@ function ensureSelection() {
 
 const fetchTaskData = async () => {
   try {
+    openSwipeTaskId.value = null
     loading.value = true
     error.value = null
     const startTimestamp = getDayStartSeconds(selectedDate.value)
@@ -436,14 +465,14 @@ const fetchTaskData = async () => {
 const getTimeStatusColor = (scheduleTime: number): string => {
   const nowDay = getDayStartSeconds(new Date())
   const selectedDay = getDayStartSeconds(selectedDate.value)
-  if (selectedDay < nowDay) return 'bg-slate-400'
-  if (selectedDay > nowDay) return 'bg-emerald-500'
+  if (selectedDay < nowDay) return 'bg-slate-400 dark:bg-slate-600'
+  if (selectedDay > nowDay) return 'bg-brand-accent'
 
   const currentHour = new Date().getHours()
   const taskHour = new Date(scheduleTime * 1000).getHours()
-  if (taskHour < currentHour) return 'bg-slate-400'
-  if (taskHour === currentHour) return 'bg-orange-500'
-  return 'bg-emerald-500'
+  if (taskHour < currentHour) return 'bg-slate-400 dark:bg-slate-600'
+  if (taskHour === currentHour) return 'bg-amber-500'
+  return 'bg-brand-accent'
 }
 
 watch(
@@ -468,6 +497,7 @@ watch(
 )
 
 watch(selectedDate, (newDate) => {
+  openSwipeTaskId.value = null
   emit('date-change', getDayStartSeconds(newDate))
   fetchTaskData()
 })
@@ -519,7 +549,69 @@ const handleTaskClick = (taskId: number) => {
   emit('select-change', taskId)
 }
 
+const handleCardTap = (taskId: number) => {
+  if (openSwipeTaskId.value !== null && openSwipeTaskId.value !== taskId) {
+    openSwipeTaskId.value = null
+  }
+  handleTaskClick(taskId)
+}
+
+const handleSwipeToggleStatus = async (task: Task) => {
+  const taskId = task.id
+  if (!taskId || isTaskCompleting(taskId)) return
+
+  const currentlyCompleted = isTaskCompleted(task)
+  const nextLoading = new Set(completingTaskIds.value)
+  nextLoading.add(taskId)
+  completingTaskIds.value = nextLoading
+
+  try {
+    const response = currentlyCompleted ? await cancelTask(taskId) : await completeTask(taskId)
+    if (response && response.code === 0) {
+      const nextStatus = currentlyCompleted ? 2 : 5
+      const nextStatusName = currentlyCompleted ? '日程中' : '已完成'
+      const nextComplTime = currentlyCompleted ? undefined : Date.now()
+      taskList.value = taskList.value.map((item) =>
+        item.id === taskId
+          ? { ...item, status: nextStatus, statusName: nextStatusName, complTime: nextComplTime }
+          : item,
+      )
+      scheduleTaskInfoList.value = scheduleTaskInfoList.value.map((group) => ({
+        ...group,
+        scheduleTaskList: group.scheduleTaskList.map((item) =>
+          item.id === taskId
+            ? { ...item, status: nextStatus, statusName: nextStatusName, complTime: nextComplTime }
+            : item,
+        ),
+      }))
+      if (openSwipeTaskId.value === taskId) {
+        openSwipeTaskId.value = null
+      }
+      toast.success(currentlyCompleted ? '已还原为日程中' : '任务已完成')
+      emit('task-status-change', { taskId, status: nextStatus })
+    } else {
+      toast.error(
+        (currentlyCompleted ? '还原任务失败: ' : '完成任务失败: ') + (response?.message || '未知错误'),
+      )
+      if (openSwipeTaskId.value === taskId) {
+        openSwipeTaskId.value = null
+      }
+    }
+  } catch (err) {
+    console.error('更新任务状态时发生错误:', err)
+    toast.error(currentlyCompleted ? '还原任务时发生错误' : '完成任务时发生错误')
+    if (openSwipeTaskId.value === taskId) {
+      openSwipeTaskId.value = null
+    }
+  } finally {
+    const finishedLoading = new Set(completingTaskIds.value)
+    finishedLoading.delete(taskId)
+    completingTaskIds.value = finishedLoading
+  }
+}
+
 const toggleCategorySelection = (categoryId: string) => {
+  openSwipeTaskId.value = null
   const index = selectedCategoryIds.value.indexOf(categoryId)
   if (index > -1) {
     selectedCategoryIds.value.splice(index, 1)

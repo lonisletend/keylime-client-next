@@ -5,7 +5,7 @@
       <ResizablePanel
         :minSize="28"
         :defaultSize="40"
-        class="h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+        class="h-full bg-background rounded-2xl border border-border/80 shadow-2xs min-w-0 overflow-hidden"
       >
         <ScheduleView
           ref="scheduleViewRef"
@@ -14,15 +14,17 @@
           :auto-select-first="true"
           @select-change="handleScheduleSelectChange"
           @date-change="handleDateChange"
+          @task-status-change="handleListTaskStatusChange"
         />
       </ResizablePanel>
-      <ResizableHandle class="w-2.5 bg-transparent hover:bg-slate-200/60 transition-colors rounded-full mx-0.5" />
+      <ResizableHandle class="w-2.5 bg-transparent hover:bg-border/80 transition-colors rounded-full mx-0.5" />
       <ResizablePanel
         :minSize="32"
         :defaultSize="60"
-        class="flex-1 h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+        class="flex-1 h-full bg-background rounded-2xl border border-border/80 shadow-2xs min-w-0 overflow-hidden"
       >
         <ScheduleItem
+          ref="scheduleItemRef"
           :task-id="taskId"
           :show-back="false"
           @task-completed="handleTaskCompleted"
@@ -32,7 +34,7 @@
   </div>
 
   <!-- 移动 / Pad 竖屏：单屏钻取（列表 <-> 详情） -->
-  <div v-else class="flex-1 w-full min-w-0 bg-white">
+  <div v-else class="flex-1 w-full min-w-0 bg-background">
     <div class="max-w-3xl mx-auto w-full flex-1 flex flex-col">
       <ScheduleItem
         v-if="taskId"
@@ -49,6 +51,7 @@
         :auto-select-first="false"
         @select-change="handleScheduleSelectChange"
         @date-change="handleDateChange"
+        @task-status-change="handleListTaskStatusChange"
       />
     </div>
   </div>
@@ -67,6 +70,7 @@ const router = useRouter()
 const { isDesktop } = useLayoutMode()
 
 const scheduleViewRef = ref<InstanceType<typeof ScheduleView> | null>(null)
+const scheduleItemRef = ref<InstanceType<typeof ScheduleItem> | null>(null)
 
 const scheduleTime = computed<number | null>(() => {
   const raw = route.query.date
@@ -127,6 +131,10 @@ function handleBackToList() {
 
 function handleTaskCompleted() {
   scheduleViewRef.value?.refreshTasks()
+}
+
+function handleListTaskStatusChange(payload: { taskId: number; status: number }) {
+  scheduleItemRef.value?.syncTaskStatus(payload.taskId, payload.status)
 }
 
 // 从移动端列表页切换到桌面双栏时自动补选首项

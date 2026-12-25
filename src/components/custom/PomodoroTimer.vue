@@ -1,7 +1,7 @@
 <template>
-  <div class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+  <div class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-subtle px-2.5 py-1">
     <!-- 时间显示 -->
-    <div class="text-base sm:text-lg font-mono font-bold text-[#42B983] min-w-[54px] text-center tabular-nums">
+    <div class="text-base sm:text-lg font-mono font-bold text-brand min-w-[54px] text-center tabular-nums">
       {{ pomodoro.formatTime(pomodoro.remainingTime.value) }}
     </div>
 
@@ -14,8 +14,8 @@
         :title="pomodoro.isRunning.value ? '暂停' : '开始'"
         @click="handleToggle"
       >
-        <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 text-amber-600" />
-        <Play v-else class="h-4 w-4 text-[#42B983]" />
+        <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 text-amber-600 dark:text-amber-400" />
+        <Play v-else class="h-4 w-4 text-brand" />
       </Button>
 
       <Button
@@ -25,7 +25,7 @@
         title="重置"
         @click="pomodoro.stopTimer()"
       >
-        <Square class="h-3.5 w-3.5 text-red-500" />
+        <Square class="h-3.5 w-3.5 text-rose-500" />
       </Button>
 
       <Button
@@ -35,7 +35,7 @@
         title="设置倒计时"
         @click="openSettings"
       >
-        <Settings class="h-4 w-4 text-slate-600" />
+        <Settings class="h-4 w-4 text-muted-foreground" />
       </Button>
     </div>
 
@@ -54,7 +54,7 @@
             type="button"
             :variant="draftMinutes === preset ? 'default' : 'outline'"
             size="sm"
-            class="h-9 text-xs"
+            class="h-9 text-xs tabular-nums"
             @click="draftMinutes = preset"
           >
             {{ preset }} 分
@@ -67,11 +67,11 @@
             type="number"
             min="1"
             max="180"
-            class="h-10 flex-1"
+            class="h-10 flex-1 tabular-nums"
             placeholder="25"
             @keydown.enter="confirmSettings"
           />
-          <span class="text-sm text-slate-600 flex-shrink-0">分钟</span>
+          <span class="text-sm text-muted-foreground flex-shrink-0">分钟</span>
         </div>
       </div>
 

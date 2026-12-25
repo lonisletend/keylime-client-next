@@ -5,7 +5,7 @@
       <ResizablePanel
         :minSize="28"
         :defaultSize="42"
-        class="h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+        class="h-full bg-background rounded-2xl border border-border/80 shadow-2xs min-w-0 overflow-hidden"
       >
         <PlanView
           ref="planViewRef"
@@ -16,11 +16,11 @@
           @select-change="handlePlanSelectChange"
         />
       </ResizablePanel>
-      <ResizableHandle class="w-2.5 bg-transparent hover:bg-slate-200/60 transition-colors rounded-full mx-0.5" />
+      <ResizableHandle class="w-2.5 bg-transparent hover:bg-border/80 transition-colors rounded-full mx-0.5" />
       <ResizablePanel
         :minSize="32"
         :defaultSize="58"
-        class="flex-1 h-full bg-white rounded-xl border border-slate-200/80 shadow-xs min-w-0 overflow-hidden"
+        class="flex-1 h-full bg-background rounded-2xl border border-border/80 shadow-2xs min-w-0 overflow-hidden"
       >
         <PlanItem :plan-id="planId" :show-back="false" @plan-updated="handlePlanUpdated" />
       </ResizablePanel>
@@ -28,7 +28,7 @@
   </div>
 
   <!-- 移动 / Pad 竖屏：单屏钻取（列表 <-> 详情） -->
-  <div v-else class="flex-1 w-full min-w-0 bg-white">
+  <div v-else class="flex-1 w-full min-w-0 bg-background">
     <div class="max-w-3xl mx-auto w-full flex flex-col">
       <PlanItem
         v-if="planId"

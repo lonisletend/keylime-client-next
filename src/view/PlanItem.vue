@@ -1,106 +1,135 @@
 <template>
-  <div class="w-full bg-white flex flex-col" :class="props.showBack ? '' : 'h-full overflow-hidden'">
-    <!-- 移动端顶部固定返回栏（不透明纯白，消除 iOS 26 顶部模糊） -->
+  <div class="w-full bg-background flex flex-col" :class="props.showBack ? '' : 'h-full overflow-hidden'">
+    <!-- 移动端顶部固定返回栏（不透明背景，消除 iOS 26 顶部模糊） -->
     <header
       v-if="props.showBack"
-      class="fixed top-0 inset-x-0 z-30 bg-white pt-safe border-b border-slate-100"
+      class="fixed top-0 inset-x-0 z-30 bg-background pt-safe border-b border-border-subtle"
     >
-      <div class="max-w-3xl mx-auto h-12 px-3 flex items-center gap-2">
+      <div class="max-w-3xl mx-auto h-12 px-3 flex items-center justify-between">
         <Button
           variant="ghost"
-          size="sm"
-          class="h-9 px-2 text-slate-600 flex-shrink-0"
+          size="icon"
+          class="h-9 w-9 -ml-1 text-foreground cursor-pointer"
+          title="返回"
           @click="emit('back')"
         >
-          <ChevronLeft class="h-5 w-5 mr-0.5" />
-          返回
+          <ChevronLeft class="h-5 w-5" />
+          <span class="sr-only">返回</span>
         </Button>
-        <div class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate">
-          {{ plan?.title || '计划详情' }}
-        </div>
-        <div v-if="plan" class="flex items-center gap-1 flex-shrink-0">
-          <Badge variant="secondary" class="text-xs">
-            {{ 'P' + plan.priority }}
-          </Badge>
-        </div>
+      </div>
+    </header>
+
+    <!-- 桌面端顶栏（统一 56px 水平基线） -->
+    <header
+      v-if="!props.showBack && plan && !planLoading && !planError"
+      class="h-14 px-6 border-b border-border-subtle flex items-center justify-between gap-3 flex-shrink-0"
+    >
+      <h1 class="text-lg font-semibold text-foreground truncate min-w-0 flex-1">
+        {{ plan.title }}
+      </h1>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <span
+          v-if="plan.categoryName"
+          class="inline-flex items-center gap-1.5 rounded-full border border-border bg-subtle px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+        >
+          <span :class="['w-1.5 h-1.5 rounded-full shrink-0', getCategoryDotClass(plan.categoryId || plan.catId)]" />
+          <span>{{ plan.categoryName }}</span>
+        </span>
+        <StatusBadge :tone="getPriorityMeta(plan.priority).tone" size="sm">
+          {{ getPriorityMeta(plan.priority).label }}
+        </StatusBadge>
       </div>
     </header>
 
     <!-- 加载状态 -->
-    <div v-if="planLoading" class="flex items-center justify-center py-12 flex-1">
-      <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600" />
-      <span class="ml-3 text-slate-600 text-sm">加载中...</span>
+    <div v-if="planLoading" class="flex-1 flex items-center justify-center">
+      <StateView type="loading" title="加载计划详情..." />
     </div>
 
     <!-- 错误状态 -->
-    <div v-else-if="planError" class="text-center py-12 px-4 flex-1">
-      <div class="text-red-500 text-sm mb-3">{{ planError }}</div>
-      <Button v-if="props.planId" variant="outline" size="sm" @click="reloadAll(props.planId)">
-        重试
-      </Button>
+    <div v-else-if="planError" class="flex-1 flex items-center justify-center">
+      <StateView
+        type="error"
+        title="获取计划失败"
+        :description="planError"
+        :action-label="props.planId ? '重试' : ''"
+        @action="props.planId && reloadAll(props.planId)"
+      />
     </div>
 
     <!-- 无数据状态 -->
-    <div v-else-if="!plan" class="flex items-center justify-center flex-1 text-slate-400 text-sm">
-      请选择一个计划查看详情
+    <div v-else-if="!plan" class="flex-1 flex items-center justify-center">
+      <StateView
+        type="empty"
+        title="请选择一个计划"
+        description="从左侧列表中选择计划查看详情与任务清单"
+      />
     </div>
 
     <!-- 计划详情 -->
     <template v-else>
-      <div class="px-4 sm:px-6 pt-3 sm:pt-5 pb-3 flex-shrink-0 space-y-3 border-b border-slate-100">
-        <!-- 标题与徽章 -->
-        <div class="flex items-start justify-between gap-3">
-          <h1 class="text-xl sm:text-2xl font-semibold text-slate-900 leading-snug break-words">
+      <div class="px-4 sm:px-6 pt-3 sm:pt-4 pb-3.5 flex-shrink-0 space-y-3 border-b border-border-subtle">
+        <!-- 移动端标题与分类/优先级徽章 -->
+        <div v-if="props.showBack" class="flex items-start justify-between gap-3">
+          <h1 class="text-lg font-semibold text-foreground leading-snug break-words flex-1 min-w-0">
             {{ plan.title }}
           </h1>
           <div class="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
-            <Badge variant="secondary" class="text-xs sm:text-sm">
-              {{ plan.categoryName }}
-            </Badge>
-            <Badge v-if="!props.showBack" variant="secondary" class="text-xs sm:text-sm">
-              {{ 'P' + plan.priority }}
-            </Badge>
+            <span
+              v-if="plan.categoryName"
+              class="inline-flex items-center gap-1.5 rounded-full border border-border bg-subtle px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+            >
+              <span :class="['w-1.5 h-1.5 rounded-full shrink-0', getCategoryDotClass(plan.categoryId || plan.catId)]" />
+              <span>{{ plan.categoryName }}</span>
+            </span>
+            <StatusBadge :tone="getPriorityMeta(plan.priority).tone" size="sm">
+              {{ getPriorityMeta(plan.priority).label }}
+            </StatusBadge>
           </div>
         </div>
 
         <!-- 计划描述 -->
-        <p v-if="plan.description" class="text-sm text-slate-600 leading-relaxed line-clamp-3">
+        <p v-if="plan.description" class="text-sm text-muted-foreground leading-relaxed line-clamp-3">
           {{ plan.description }}
         </p>
 
         <!-- 计划指标（移动端 2 列 / 桌面 4 列） -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-5 pt-1">
-          <div class="rounded-lg bg-slate-50 px-3 py-2">
-            <div class="text-xs text-slate-500">开始时间</div>
-            <div class="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3">
+          <div class="rounded-lg bg-subtle px-3 py-2.5">
+            <div class="text-xs text-muted-foreground">开始时间</div>
+            <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
               {{ plan.startTime ? formatDate(plan.startTime) : '未设置' }}
             </div>
           </div>
-          <div class="rounded-lg bg-slate-50 px-3 py-2">
-            <div class="text-xs text-slate-500">结束时间</div>
-            <div class="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+          <div class="rounded-lg bg-subtle px-3 py-2.5">
+            <div class="text-xs text-muted-foreground">结束时间</div>
+            <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
               {{ plan.endTime ? formatDate(plan.endTime) : '未设置' }}
             </div>
           </div>
-          <div class="rounded-lg bg-slate-50 px-3 py-2">
-            <div class="text-xs text-slate-500">当前天数</div>
-            <div class="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+          <div class="rounded-lg bg-subtle px-3 py-2.5">
+            <div class="text-xs text-muted-foreground">当前天数</div>
+            <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
               {{ plan.currDay || 0 }} / {{ plan.expDay || 0 }}
-              <span class="text-xs font-normal text-[#FFA62F]">({{ plan.currDayRatio || 0 }}%)</span>
+              <span class="text-xs font-medium text-amber-600 dark:text-amber-400">
+                ({{ plan.currDayRatio || 0 }}%)
+              </span>
             </div>
           </div>
-          <div class="rounded-lg bg-slate-50 px-3 py-2">
-            <div class="text-xs text-slate-500">当前进度</div>
-            <div class="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+          <div class="rounded-lg bg-subtle px-3 py-2.5">
+            <div class="text-xs text-muted-foreground">当前进度</div>
+            <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
               {{ plan.complNum || 0 }} / {{ plan.expNum || 0 }}
-              <span class="text-xs font-normal text-[#42B983]">({{ plan.complNumRatio || 0 }}%)</span>
+              <span class="text-xs font-medium text-brand">
+                ({{ plan.complNumRatio || 0 }}%)
+              </span>
             </div>
           </div>
         </div>
 
         <ProgressBar
-          :actualRatio="plan.complNumRatio || 0"
-          :expectRatio="plan.currDayRatio || 0"
+          :actual-ratio="plan.complNumRatio || 0"
+          :expect-ratio="plan.currDayRatio || 0"
           class="w-full"
         />
       </div>
@@ -108,17 +137,17 @@
       <!-- 任务信息部分 -->
       <div :class="isDesktop ? 'px-4 sm:px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0' : 'px-4 sm:px-6 pt-3 pb-6 flex flex-col'">
         <div class="flex items-center justify-between gap-2 mb-3 flex-shrink-0">
-          <h2 class="flex items-center gap-2 text-base sm:text-lg font-semibold text-slate-800">
-            <ListTodo class="h-5 w-5 text-[#42B983]" />
+          <h2 class="flex items-center gap-2 text-base font-semibold text-foreground">
+            <ListTodo class="h-[18px] w-[18px] text-brand" />
             <span>任务列表</span>
-            <span class="text-xs font-normal text-slate-400">
+            <span class="text-xs font-normal text-muted-foreground tabular-nums">
               ({{ awaitTaskList.length + schedulingTaskList.length + finishedTaskList.length }})
             </span>
           </h2>
           <Button
             variant="outline"
             size="icon"
-            class="h-9 w-9 flex-shrink-0 cursor-pointer"
+            class="h-8 w-8 flex-shrink-0 cursor-pointer"
             title="新增任务"
             :disabled="!props.planId"
             @click="startAddTask"
@@ -129,18 +158,18 @@
         </div>
 
         <!-- 任务加载状态 -->
-        <div v-if="tasksLoading" class="flex items-center justify-center py-8 flex-1">
-          <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-green-600" />
-          <span class="ml-2 text-slate-600 text-sm">加载任务中...</span>
-        </div>
+        <StateView v-if="tasksLoading" type="loading" title="加载任务中..." compact />
 
         <!-- 任务错误状态 -->
-        <div v-else-if="tasksError" class="text-center py-8 flex-1">
-          <div class="text-red-500 text-sm mb-2">{{ tasksError }}</div>
-          <Button v-if="props.planId" variant="outline" size="sm" @click="fetchTaskData(props.planId)">
-            重试
-          </Button>
-        </div>
+        <StateView
+          v-else-if="tasksError"
+          type="error"
+          title="加载任务失败"
+          :description="tasksError"
+          :action-label="props.planId ? '重试' : ''"
+          compact
+          @action="props.planId && fetchTaskData(props.planId)"
+        />
 
         <!-- 任务分组列表 -->
         <component
@@ -151,11 +180,13 @@
           <div :class="isDesktop ? 'space-y-5 pr-1 sm:pr-3 pb-4' : 'space-y-5 pb-2'">
             <!-- 未完成 -->
             <section class="space-y-2">
-              <div class="flex items-center gap-2 text-xs font-medium text-[#d98a16] px-1">
+              <div class="flex items-center gap-2 text-xs font-medium text-amber-600 dark:text-amber-400 px-1">
                 <span>未完成</span>
-                <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px]">{{ awaitTaskList.length }}</span>
+                <span class="rounded-full bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-[11px] tabular-nums">
+                  {{ awaitTaskList.length }}
+                </span>
               </div>
-              <div v-if="awaitTaskList.length === 0" class="text-center py-2 text-slate-400 text-xs">
+              <div v-if="awaitTaskList.length === 0" class="text-center py-2 text-muted-foreground text-xs">
                 暂无未完成任务
               </div>
               <TaskRow
@@ -166,17 +197,19 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
-                @delete="handleDeleteTask"
+                @delete="requestDeleteTask"
               />
             </section>
 
             <!-- 日程中 -->
             <section class="space-y-2">
-              <div class="flex items-center gap-2 text-xs font-medium text-blue-600 px-1">
+              <div class="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400 px-1">
                 <span>日程中</span>
-                <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px]">{{ schedulingTaskList.length }}</span>
+                <span class="rounded-full bg-blue-50 dark:bg-blue-500/15 px-2 py-0.5 text-[11px] tabular-nums">
+                  {{ schedulingTaskList.length }}
+                </span>
               </div>
-              <div v-if="schedulingTaskList.length === 0" class="text-center py-2 text-slate-400 text-xs">
+              <div v-if="schedulingTaskList.length === 0" class="text-center py-2 text-muted-foreground text-xs">
                 暂无日程中任务
               </div>
               <TaskRow
@@ -187,17 +220,19 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
-                @delete="handleDeleteTask"
+                @delete="requestDeleteTask"
               />
             </section>
 
             <!-- 已完成 -->
             <section class="space-y-2">
-              <div class="flex items-center gap-2 text-xs font-medium text-[#2f9b6d] px-1">
+              <div class="flex items-center gap-2 text-xs font-medium text-brand px-1">
                 <span>已完成</span>
-                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px]">{{ finishedTaskList.length }}</span>
+                <span class="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] tabular-nums">
+                  {{ finishedTaskList.length }}
+                </span>
               </div>
-              <div v-if="finishedTaskList.length === 0" class="text-center py-2 text-slate-400 text-xs">
+              <div v-if="finishedTaskList.length === 0" class="text-center py-2 text-muted-foreground text-xs">
                 暂无已完成任务
               </div>
               <TaskRow
@@ -208,7 +243,7 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
-                @delete="handleDeleteTask"
+                @delete="requestDeleteTask"
               />
             </section>
           </div>
@@ -224,7 +259,7 @@
       @update:open="(open) => { if (!open && !addingTask) cancelAddTask() }"
     >
       <div class="space-y-2 py-1">
-        <label for="new-task-title" class="text-sm font-medium text-slate-700">任务标题</label>
+        <Label for="new-task-title">任务标题</Label>
         <Input
           id="new-task-title"
           ref="newTaskInput"
@@ -256,7 +291,7 @@
       @update:open="(open) => { if (!open) cancelEditTask() }"
     >
       <div class="space-y-2 py-1">
-        <label for="edit-task-title" class="text-sm font-medium text-slate-700">任务标题</label>
+        <Label for="edit-task-title">任务标题</Label>
         <Input
           id="edit-task-title"
           v-model="editTaskTitle"
@@ -275,7 +310,7 @@
       </template>
     </AdaptiveModal>
 
-    <!-- 安排日程弹窗（替代双层嵌套 Popover） -->
+    <!-- 安排日程弹窗 -->
     <AdaptiveModal
       :open="Boolean(schedulingTask)"
       :title="schedulingTask ? `安排日程：${schedulingTask.title}` : '安排日程'"
@@ -285,7 +320,7 @@
       <div class="space-y-4 py-1">
         <!-- 快捷日期 -->
         <div class="space-y-2">
-          <div class="text-sm font-medium text-slate-700">快捷选择</div>
+          <Label>快捷选择</Label>
           <div class="grid grid-cols-4 gap-2">
             <Button type="button" variant="outline" size="sm" class="h-9 text-xs" @click="selectQuickDate(0)">
               今天
@@ -305,19 +340,19 @@
         <!-- 日期显示与内联日历 -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-sm font-medium text-slate-700">选择日期</span>
-            <span class="text-xs text-slate-500">
+            <Label>选择日期</Label>
+            <span class="text-xs text-muted-foreground tabular-nums">
               {{ scheduleDate ? formatScheduleDate(scheduleDate) : '未选择' }}
             </span>
           </div>
-          <div class="rounded-lg border border-slate-200 p-2 flex justify-center bg-slate-50/40">
-            <Calendar v-model="scheduleDate" v-bind="chineseLocale" />
+          <div class="rounded-lg border border-border p-2 flex justify-center bg-subtle/50">
+            <Calendar v-model="scheduleDate" v-bind="CHINESE_CALENDAR_LOCALE" />
           </div>
         </div>
 
         <!-- 时间选择 -->
         <div class="space-y-2">
-          <label class="text-sm font-medium text-slate-700">选择时间</label>
+          <Label>选择时间</Label>
           <Select v-model="scheduleTime">
             <SelectTrigger class="w-full h-10">
               <SelectValue placeholder="选择时间..." />
@@ -342,14 +377,26 @@
         </Button>
       </template>
     </AdaptiveModal>
+
+    <!-- 删除任务确认弹窗 -->
+    <ConfirmModal
+      :open="Boolean(deleteTaskTarget)"
+      title="确认删除任务"
+      :description="deleteTaskTarget ? `确定要删除任务「${deleteTaskTarget.title}」吗？删除后不可恢复。` : ''"
+      :confirm-text="deletingTask ? '删除中...' : '确认删除'"
+      :destructive="true"
+      :loading="deletingTask"
+      @update:open="(open) => { if (!open && !deletingTask) deleteTaskTarget = null }"
+      @confirm="confirmDeleteTask"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import {
@@ -365,9 +412,13 @@ import { ChevronLeft, ListTodo, Plus } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
+import ConfirmModal from '@/components/custom/ConfirmModal.vue'
 import ProgressBar from '@/components/custom/ProgressBar.vue'
+import StateView from '@/components/custom/StateView.vue'
+import StatusBadge from '@/components/custom/StatusBadge.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
+import { CHINESE_CALENDAR_LOCALE, getCategoryDotClass, getPriorityMeta } from '@/constants/ui'
 import { formatDate } from '@/utils/index'
 import {
   type Task,
@@ -425,6 +476,9 @@ const scheduleDate = ref<CalendarDate>()
 const scheduleTime = ref('')
 const submittingSchedule = ref(false)
 
+const deleteTaskTarget = ref<Task | null>(null)
+const deletingTask = ref(false)
+
 const timeOptions = computed(() => {
   const options: string[] = []
   for (let hour = 0; hour < 24; hour++) {
@@ -434,11 +488,6 @@ const timeOptions = computed(() => {
   }
   return options
 })
-
-const chineseLocale = {
-  locale: 'zh-CN',
-  weekStartsOn: 1 as const,
-}
 
 const formatScheduleDate = (date: CalendarDate): string => {
   const jsDate = new Date(date.year, date.month - 1, date.day)
@@ -591,7 +640,7 @@ async function toggleTaskComplete(task: Task) {
   try {
     const response = isFinished ? await cancelTask(task.id) : await completeTask(task.id)
     if (response && response.code === 0) {
-      toast.success(isFinished ? '已恢复为未完成' : '任务已完成')
+      toast.success(isFinished ? (task.scheduleTime ? '已还原为日程中' : '已恢复为未完成') : '任务已完成')
       await reloadAll(props.planId)
       emit('planUpdated')
     } else {
@@ -708,14 +757,21 @@ async function submitSchedule() {
   }
 }
 
-async function handleDeleteTask(task: Task) {
+function requestDeleteTask(task: Task) {
   if (!task.id || !props.planId) return
-  if (!confirm(`确定要删除任务「${task.title}」吗？`)) return
+  deleteTaskTarget.value = task
+}
+
+async function confirmDeleteTask() {
+  const target = deleteTaskTarget.value
+  if (!target?.id || !props.planId) return
 
   try {
-    const response = await deleteTask(task.id)
+    deletingTask.value = true
+    const response = await deleteTask(target.id)
     if (response && response.code === 0) {
       toast.success('任务已删除')
+      deleteTaskTarget.value = null
       await reloadAll(props.planId)
       emit('planUpdated')
     } else {
@@ -724,6 +780,8 @@ async function handleDeleteTask(task: Task) {
   } catch (error) {
     console.error('删除任务出错:', error)
     toast.error('删除任务出错')
+  } finally {
+    deletingTask.value = false
   }
 }
 

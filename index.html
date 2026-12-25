@@ -1,21 +1,38 @@
 <!doctype html>
-<html lang="zh-CN" class="w-full min-h-dvh lg:h-dvh lg:overflow-hidden bg-white">
+<html lang="zh-CN" class="w-full min-h-dvh lg:h-dvh lg:overflow-hidden bg-background text-foreground">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta id="theme-color-meta" name="theme-color" content="#ffffff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Keylime" />
     <title>Keylime</title>
+    <script>
+      (function () {
+        try {
+          var key = 'keylime:theme';
+          var stored = localStorage.getItem(key);
+          var mode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.getElementById('theme-color-meta');
+          if (meta) {
+            meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="w-full min-h-dvh lg:h-dvh lg:overflow-hidden bg-white">
+  <body class="w-full min-h-dvh lg:h-dvh lg:overflow-hidden bg-background text-foreground">
     <div id="app" class="w-full min-h-dvh lg:h-full"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

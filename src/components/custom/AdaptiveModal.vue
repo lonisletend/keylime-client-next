@@ -87,7 +87,7 @@ function onTouchEnd() {
   <!-- 桌面 / Pad 横屏：居中 Dialog -->
   <Dialog v-if="isDesktop" :open="props.open" @update:open="handleOpenChange">
     <DesktopDialogContent
-      :class="cn('flex max-h-[85dvh] flex-col gap-0 p-0 overflow-hidden', props.maxWidthClass, props.contentClass)"
+      :class="cn('flex max-h-[85dvh] flex-col gap-0 p-0 overflow-hidden rounded-xl border-border bg-background', props.maxWidthClass, props.contentClass)"
     >
       <DialogHeader v-if="props.title || props.description" class="px-6 pt-6 pb-3 flex-shrink-0">
         <DesktopDialogTitle v-if="props.title">{{ props.title }}</DesktopDialogTitle>
@@ -135,7 +135,7 @@ function onTouchEnd() {
           @touchend="onTouchEnd"
           @touchcancel="onTouchEnd"
         >
-          <div class="h-1.5 w-10 rounded-full bg-slate-300" />
+          <div class="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
         </div>
 
         <div

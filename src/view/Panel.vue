@@ -1,6 +1,6 @@
 <template>
   <!-- 桌面 / Pad 横屏：可折叠左侧栏 + 双栏工作台 -->
-  <div v-if="isDesktop" class="w-full h-dvh overflow-hidden bg-gray-50 p-3 xl:p-4 flex gap-3 min-w-0">
+  <div v-if="isDesktop" class="w-full h-dvh overflow-hidden bg-canvas p-3 xl:p-4 flex gap-3 min-w-0">
     <div
       class="h-full flex-shrink-0 transition-[width] duration-200 ease-out"
       :class="sidebarCollapsed ? 'w-[64px]' : 'w-[240px] xl:w-[260px]'"
@@ -17,42 +17,42 @@
     v-else
     class="w-full min-h-dvh flex flex-col pt-mobile-header"
     :class="[
-      isProfileTabActive ? 'bg-gray-50' : 'bg-white',
+      isProfileTabActive ? 'bg-canvas' : 'bg-background',
       !isMobileDetailActive ? 'pb-mobile-tabbar' : 'pb-safe',
     ]"
   >
     <!-- 全局活跃番茄钟悬浮条 -->
     <div
       v-if="showGlobalPomodoroBanner"
-      class="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-emerald-900 flex-shrink-0"
+      class="flex items-center justify-between gap-2 px-3 py-2 bg-brand-soft border-b border-emerald-500/20 text-foreground flex-shrink-0"
       @click="goToPomodoroTask"
     >
       <div class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
-        <Timer class="h-4 w-4 text-[#42B983] flex-shrink-0" :class="pomodoro.isRunning.value ? 'animate-pulse' : ''" />
-        <span class="font-mono text-sm font-bold text-[#42B983] flex-shrink-0">
+        <Timer class="h-4 w-4 text-brand flex-shrink-0" :class="pomodoro.isRunning.value ? 'animate-pulse' : ''" />
+        <span class="font-mono text-sm font-bold text-brand flex-shrink-0 tabular-nums">
           {{ pomodoro.formatTime(pomodoro.remainingTime.value) }}
         </span>
-        <span class="text-xs text-emerald-800 truncate">
+        <span class="text-xs text-muted-foreground truncate">
           {{ pomodoro.activeTaskTitle.value || (pomodoro.isRunning.value ? '专注中' : '已暂停') }}
         </span>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-100 active:bg-emerald-200"
+          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-500/15 active:bg-emerald-500/25 transition-colors"
           :aria-label="pomodoro.isRunning.value ? '暂停番茄钟' : '继续番茄钟'"
           @click.stop="pomodoro.toggleTimer()"
         >
-          <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 text-amber-600" />
-          <Play v-else class="h-4 w-4 text-[#42B983]" />
+          <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <Play v-else class="h-4 w-4 text-brand" />
         </button>
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-100 active:bg-emerald-200"
+          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-500/15 active:bg-emerald-500/25 transition-colors"
           aria-label="停止番茄钟"
           @click.stop="pomodoro.stopTimer()"
         >
-          <Square class="h-3.5 w-3.5 text-red-500" />
+          <Square class="h-3.5 w-3.5 text-rose-500" />
         </button>
       </div>
     </div>
@@ -62,17 +62,17 @@
       <router-view />
     </div>
 
-    <!-- 底部 3-Tab 导航栏（进入详情页自动隐藏） -->
+    <!-- 底部 3-Tab 导航栏（不透明背景，进入详情页自动隐藏） -->
     <nav
       v-if="!isMobileDetailActive"
-      class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 pb-safe"
+      class="fixed bottom-0 inset-x-0 z-30 bg-background border-t border-border pb-safe"
       aria-label="主导航"
     >
       <div class="max-w-3xl mx-auto grid grid-cols-3">
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
-          :class="isPlanTabActive ? 'text-[#42B983] font-medium' : 'text-slate-500'"
+          :class="isPlanTabActive ? 'text-brand font-medium' : 'text-muted-foreground'"
           @click="goTab('PlanMode')"
         >
           <ListTodo class="h-5 w-5" />
@@ -81,7 +81,7 @@
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
-          :class="isScheduleTabActive ? 'text-[#42B983] font-medium' : 'text-slate-500'"
+          :class="isScheduleTabActive ? 'text-brand font-medium' : 'text-muted-foreground'"
           @click="goTab('ScheduleMode')"
         >
           <CalendarCheck class="h-5 w-5" />
@@ -90,7 +90,7 @@
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
-          :class="isProfileTabActive ? 'text-[#42B983] font-medium' : 'text-slate-500'"
+          :class="isProfileTabActive ? 'text-brand font-medium' : 'text-muted-foreground'"
           @click="goTab('ProfileMode')"
         >
           <UserRound class="h-5 w-5" />

@@ -1,8 +1,5 @@
 <template>
-  <div
-    ref="vditorRef"
-    class="flex-1 w-full border border-gray-300 rounded-md min-h-0"
-  />
+  <div ref="vditorRef" class="flex-1 w-full min-h-0" />
 </template>
 
 <script setup lang="ts">
@@ -10,6 +7,7 @@ import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import { useLayoutMode } from '@/composables/useLayoutMode'
+import { useTheme } from '@/composables/useTheme'
 
 interface Props {
   modelValue: string
@@ -27,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const { isMobile } = useLayoutMode()
+const { isDark } = useTheme()
 
 const vditorRef = ref<HTMLDivElement>()
 let vditor: Vditor | null = null
@@ -88,9 +87,24 @@ const desktopToolbar = [
   },
 ]
 
+const applyVditorTheme = (dark: boolean) => {
+  if (!vditor) return
+  try {
+    vditor.setTheme(
+      dark ? 'dark' : 'classic',
+      dark ? 'dark' : 'light',
+      dark ? 'github-dark' : 'github',
+      '/vditor/dist/css/content-theme',
+    )
+  } catch (error) {
+    console.warn('Vditor setTheme error:', error)
+  }
+}
+
 const initVditor = async () => {
   if (!vditorRef.value) return
 
+  const dark = isDark.value
   vditor = new Vditor(vditorRef.value, {
     cdn: '/vditor',
     mode: 'ir',
@@ -107,8 +121,12 @@ const initVditor = async () => {
     preview: {
       delay: 100,
       mode: 'both',
+      theme: {
+        current: dark ? 'dark' : 'light',
+        path: '/vditor/dist/css/content-theme',
+      },
       hljs: {
-        style: 'github',
+        style: dark ? 'github-dark' : 'github',
       },
     },
     toolbar: isMobile.value ? mobileToolbar : desktopToolbar,
@@ -116,7 +134,7 @@ const initVditor = async () => {
       enable: true,
       type: 'text',
     },
-    theme: 'classic',
+    theme: dark ? 'dark' : 'classic',
     tab: '  ',
     resize: {
       enable: false,
@@ -144,6 +162,10 @@ watch(
   },
 )
 
+watch(isDark, (dark) => {
+  applyVditorTheme(dark)
+})
+
 onMounted(async () => {
   await nextTick()
   initVditor()
@@ -165,18 +187,30 @@ onUnmounted(() => {
 
 <style scoped>
 :deep(.vditor) {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 0.5rem;
   height: 100%;
   display: flex;
   flex-direction: column;
+  background-color: var(--background);
+  color: var(--foreground);
+  --border-color: var(--border);
+  --second-color: var(--muted-foreground);
+  --panel-background-color: var(--surface-subtle);
+  --panel-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  --toolbar-background-color: var(--surface-subtle);
+  --toolbar-icon-color: var(--muted-foreground);
+  --toolbar-icon-hover-color: var(--foreground);
+  --textarea-background-color: var(--background);
+  --textarea-text-color: var(--foreground);
+  --hover-background-color: var(--accent);
 }
 
 :deep(.vditor-toolbar) {
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border);
   border-top-left-radius: 0.5rem;
   border-top-right-radius: 0.5rem;
-  background-color: #f9fafb;
+  background-color: var(--surface-subtle);
   min-height: 40px;
   height: auto;
   flex-shrink: 0;
@@ -204,11 +238,13 @@ onUnmounted(() => {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  background-color: var(--background);
 }
 
 :deep(.vditor-ir) {
   flex: 1;
-  background-color: white;
+  background-color: var(--background);
+  color: var(--foreground);
   overflow-y: auto;
   min-height: 0;
 }
