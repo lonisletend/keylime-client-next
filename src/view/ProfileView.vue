@@ -15,6 +15,12 @@ import {
   Sun,
   Moon,
   Loader2,
+  Bell,
+  BellOff,
+  Send,
+  Trash2,
+  Laptop,
+  AlertCircle,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
@@ -22,6 +28,7 @@ import { useCategories } from '@/composables/useCategories'
 import { usePomodoro } from '@/composables/usePomodoro'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme, type ThemeMode } from '@/composables/useTheme'
+import { useWebPush, cleanupPushSubscriptionOnLogout } from '@/composables/useWebPush'
 import { getCategoryDotClass } from '@/constants/ui'
 
 const router = useRouter()
@@ -29,6 +36,7 @@ const { categories, categoriesLoading, loadCategories, resetCategories } = useCa
 const pomodoro = usePomodoro()
 const { isMobile, isDesktop } = useLayoutMode()
 const { themeMode, setThemeMode } = useTheme()
+const webPush = useWebPush()
 
 const themeOptions: { value: ThemeMode; label: string; icon: typeof Monitor }[] = [
   { value: 'system', label: '跟随系统', icon: Monitor },
@@ -46,7 +54,7 @@ const userInitial = computed(() => {
 
 onMounted(async () => {
   userInfo.value = getUserInfo()
-  await loadCategories()
+  await Promise.all([loadCategories(), webPush.init()])
 })
 
 function openAllPlans() {
@@ -73,6 +81,7 @@ async function handleLogout() {
   if (loggingOut.value) return
   loggingOut.value = true
   try {
+    await cleanupPushSubscriptionOnLogout()
     await logout()
   } catch (error) {
     console.error('Logout error:', error)
@@ -158,6 +167,140 @@ async function handleLogout() {
               <span>{{ opt.label }}</span>
             </button>
           </div>
+        </div>
+
+        <!-- 日程提醒（PWA Web Push） -->
+        <div class="bg-card rounded-xl border border-border p-4 space-y-3 shadow-2xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <Bell class="h-4 w-4 text-brand flex-shrink-0" />
+              <span class="text-sm font-medium text-foreground">日程提醒</span>
+            </div>
+            <span class="text-xs text-muted-foreground flex-shrink-0">
+              日程开始前 {{ webPush.advanceMinutes.value }} 分钟自动推送
+            </span>
+          </div>
+
+          <div
+            v-if="webPush.loading.value"
+            class="py-2 flex items-center text-xs text-muted-foreground"
+          >
+            <Loader2 class="animate-spin h-3.5 w-3.5 text-brand mr-2" />
+            检查推送状态中...
+          </div>
+
+          <template v-else>
+            <!-- 状态提示 -->
+            <div
+              v-if="!webPush.serverEnabled.value"
+              class="flex items-start gap-2 rounded-lg border border-border bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              <AlertCircle class="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+              <span>服务端尚未配置 VAPID 推送密钥，请联系管理员配置后启用。</span>
+            </div>
+
+            <div
+              v-else-if="webPush.supportState.value === 'ios-needs-pwa'"
+              class="flex items-start gap-2 rounded-lg border border-border bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              <Smartphone class="h-4 w-4 text-brand flex-shrink-0 mt-0.5" />
+              <span>iPhone / iPad 请先点击浏览器分享按钮「添加到主屏幕」，再从桌面图标打开即可开启推送。</span>
+            </div>
+
+            <div
+              v-else-if="webPush.supportState.value === 'unsupported'"
+              class="flex items-start gap-2 rounded-lg border border-border bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              <AlertCircle class="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+              <span>当前浏览器不支持 Web Push 推送通知。</span>
+            </div>
+
+            <div
+              v-else-if="webPush.supportState.value === 'sw-unavailable'"
+              class="flex items-start gap-2 rounded-lg border border-border bg-subtle px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              <AlertCircle class="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+              <span>当前环境未注册 Service Worker（如本地开发模式），请在 HTTPS 生产/预览环境开启。</span>
+            </div>
+
+            <div
+              v-else-if="webPush.supportState.value === 'denied'"
+              class="flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 px-3 py-2.5 text-xs leading-relaxed text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle class="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <span>通知权限已被浏览器拦截，请在浏览器或系统设置中允许通知后重试。</span>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div
+              v-if="webPush.serverEnabled.value && (webPush.supportState.value === 'ready' || webPush.subscriptions.value.length > 0)"
+              class="flex flex-wrap items-center gap-2"
+            >
+              <Button
+                v-if="webPush.supportState.value === 'ready'"
+                :variant="webPush.isSubscribed.value ? 'outline' : 'default'"
+                size="sm"
+                class="h-9 cursor-pointer"
+                :disabled="webPush.submitting.value"
+                @click="
+                  webPush.isSubscribed.value
+                    ? webPush.disableCurrentDevice()
+                    : webPush.enableCurrentDevice()
+                "
+              >
+                <Loader2 v-if="webPush.submitting.value" class="animate-spin h-4 w-4 mr-1.5" />
+                <BellOff v-else-if="webPush.isSubscribed.value" class="h-4 w-4 mr-1.5" />
+                <Bell v-else class="h-4 w-4 mr-1.5" />
+                {{ webPush.isSubscribed.value ? '关闭本机通知' : '开启本机通知' }}
+              </Button>
+
+              <Button
+                v-if="webPush.subscriptions.value.length > 0"
+                variant="outline"
+                size="sm"
+                class="h-9 cursor-pointer"
+                :disabled="webPush.testing.value"
+                @click="webPush.sendTest()"
+              >
+                <Loader2 v-if="webPush.testing.value" class="animate-spin h-4 w-4 mr-1.5" />
+                <Send v-else class="h-4 w-4 mr-1.5" />
+                发送测试通知
+              </Button>
+            </div>
+
+            <!-- 已绑定设备列表 -->
+            <div
+              v-if="webPush.subscriptions.value.length > 0"
+              class="space-y-1.5 pt-2 border-t border-border-subtle"
+            >
+              <div class="text-xs text-muted-foreground">已开启通知的设备</div>
+              <div
+                v-for="item in webPush.subscriptions.value"
+                :key="item.id"
+                class="flex items-center justify-between gap-2 rounded-lg bg-subtle/70 px-3 py-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <Laptop class="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <span class="text-xs sm:text-sm text-foreground truncate">{{ item.deviceName }}</span>
+                  <span
+                    v-if="webPush.currentEndpointHash.value && item.endpointHash === webPush.currentEndpointHash.value"
+                    class="inline-flex items-center rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-medium text-brand flex-shrink-0"
+                  >
+                    当前设备
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer flex-shrink-0"
+                  title="移除该设备"
+                  @click="webPush.removeDevice(item)"
+                >
+                  <Trash2 class="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </template>
         </div>
 
         <!-- 活跃番茄钟快捷控制卡片 -->

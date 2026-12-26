@@ -190,6 +190,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
+import { cleanupPushSubscriptionOnLogout } from '@/composables/useWebPush'
 import { useCategories } from '@/composables/useCategories'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme } from '@/composables/useTheme'
@@ -259,6 +260,7 @@ function goToProfile() {
 
 async function handleLogout() {
   try {
+    await cleanupPushSubscriptionOnLogout()
     await logout()
   } catch (error) {
     console.error('Logout error:', error)

@@ -68,6 +68,9 @@ export default defineConfig({
     tailwindcss(),
     vditorAssetsPlugin(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       manifest: false,
       includeAssets: [
@@ -79,27 +82,9 @@ export default defineConfig({
         'android-chrome-512x512.png',
         'site.webmanifest',
       ],
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
         globIgnores: ['**/vditor/**'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/vditor\//],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith('/vditor/dist/'),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'vditor-assets-cache',
-              expiration: {
-                maxEntries: 200,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
       },
       devOptions: {
         enabled: false,

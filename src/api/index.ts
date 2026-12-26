@@ -376,3 +376,81 @@ export async function getUser(userId: number | string): Promise<ApiResponse<User
 export function getCaptcha(emailInfo: EmailInfo): Promise<AxiosResponse<ApiResponse>> {
   return axios.post(`${BASE_URL}/getCaptcha`, emailInfo);
 }
+
+// Web Push API
+export interface PushPublicConfig {
+  enabled: boolean;
+  publicKey: string;
+  advanceMinutes: number;
+}
+
+export interface PushSubscriptionItem {
+  id: number;
+  endpointHash: string;
+  deviceName: string;
+  ct: number;
+  ut: number;
+}
+
+export interface PushSubscribePayload {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  deviceName: string;
+}
+
+export interface PushTestResult {
+  total: number;
+  success: number;
+  removedInvalid: number;
+}
+
+export async function getPushPublicConfig(): Promise<ApiResponse<PushPublicConfig> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/push/vapid-public-key`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function getPushSubscriptions(): Promise<ApiResponse<PushSubscriptionItem[]> | undefined> {
+  try {
+    const res = await axios.get(`${BASE_URL}/push/subscriptions`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function subscribePush(payload: PushSubscribePayload): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/push/subscribe`, payload);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function unsubscribePush(payload: { id?: number; endpoint?: string }): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/push/unsubscribe`, payload);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function sendTestPush(endpoint?: string): Promise<ApiResponse<PushTestResult> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/push/test`, endpoint ? { endpoint } : {});
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
