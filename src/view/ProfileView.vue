@@ -21,6 +21,7 @@ import {
   Trash2,
   Laptop,
   AlertCircle,
+  Info,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
@@ -47,6 +48,7 @@ const themeOptions: { value: ThemeMode; label: string; icon: typeof Monitor }[] 
 const userInfo = ref<User>({})
 const avatarFailed = ref(false)
 const loggingOut = ref(false)
+const appVersion = __APP_VERSION__
 
 const userInitial = computed(() => {
   return (userInfo.value.username || 'K').slice(0, 1).toUpperCase()
@@ -400,6 +402,17 @@ async function handleLogout() {
             <div class="font-medium text-foreground text-sm mb-0.5">添加到主屏幕（PWA）</div>
             在手机或 iPad 浏览器菜单中选择「添加到主屏幕」，即可全屏独立运行 Keylime，并缓存编辑资源提升打开速度。
           </div>
+        </div>
+
+        <!-- 版本信息 -->
+        <div class="bg-card rounded-xl border border-border px-4 py-3.5 flex items-center justify-between shadow-2xs">
+          <span class="flex items-center gap-2.5 text-sm text-foreground">
+            <Info class="h-4 w-4 text-brand flex-shrink-0" />
+            当前版本
+          </span>
+          <span class="text-xs font-mono text-muted-foreground tabular-nums">
+            v{{ appVersion }}
+          </span>
         </div>
 
         <!-- 退出登录 -->
