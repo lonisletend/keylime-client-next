@@ -1,0 +1,106 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force rebuild and overwrite existing release assets for current version'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version and check existing release
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_RELEASE: ${{ inputs.force || 'false' }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+          ARCHIVE="dist-v${VERSION}.tar.gz"
+          {
+            echo "version=${VERSION}"
+            echo "tag=${TAG}"
+            echo "archive=${ARCHIVE}"
+          } >> "$GITHUB_OUTPUT"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            if [ "$FORCE_RELEASE" = "true" ]; then
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              echo "Release ${TAG} exists; force enabled, will rebuild and overwrite assets."
+            else
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              echo "Release ${TAG} already exists; skipping."
+            fi
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${TAG} not found; will build and publish."
+          fi
+
+      - name: Setup Node.js
+        if: steps.meta.outputs.should_release == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies and build
+        if: steps.meta.outputs.should_release == 'true'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package dist archive and generate latest.json
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
+        run: |
+          tar -czf "$ARCHIVE" -C dist .
+          SHA256=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+          export SHA256
+          node -e '
+            const fs = require("fs");
+            fs.writeFileSync("latest.json", JSON.stringify({
+              version: process.env.VERSION,
+              tag: process.env.TAG,
+              asset: process.env.ARCHIVE,
+              sha256: process.env.SHA256
+            }, null, 2) + "\n");
+          '
+          cat latest.json
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
+          EXISTS: ${{ steps.meta.outputs.exists }}
+        run: |
+          if [ "$EXISTS" = "true" ]; then
+            gh release upload "$TAG" "$ARCHIVE" latest.json --clobber
+          else
+            gh release create "$TAG" "$ARCHIVE" latest.json \
+              --title "Keylime Client ${TAG}" \
+              --generate-notes
+          fi
