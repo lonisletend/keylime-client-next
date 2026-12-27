@@ -197,6 +197,7 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
+                @transfer="startTransferTask"
                 @delete="requestDeleteTask"
               />
             </section>
@@ -220,6 +221,7 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
+                @transfer="startTransferTask"
                 @delete="requestDeleteTask"
               />
             </section>
@@ -243,6 +245,7 @@
                 @edit="startEditTask"
                 @schedule="startScheduleTask"
                 @view-schedule="viewSchedule"
+                @transfer="startTransferTask"
                 @delete="requestDeleteTask"
               />
             </section>
@@ -378,6 +381,97 @@
       </template>
     </AdaptiveModal>
 
+    <!-- 转移任务到其他计划弹窗 -->
+    <AdaptiveModal
+      :open="Boolean(transferTaskTarget)"
+      title="转移任务到其他计划"
+      max-width-class="sm:max-w-md"
+      @update:open="(open) => { if (!open && !transferringTask) cancelTransferTask() }"
+    >
+      <div class="space-y-3 py-1">
+        <!-- 当前任务信息 -->
+        <div v-if="transferTaskTarget" class="space-y-1.5">
+          <div class="flex items-center gap-2 rounded-lg border border-border bg-subtle px-3 py-2 text-sm text-foreground">
+            <span class="text-xs text-muted-foreground shrink-0">任务</span>
+            <span class="truncate font-medium">{{ transferTaskTarget.title }}</span>
+          </div>
+          <p
+            v-if="isTransferTaskFinished"
+            class="text-xs text-amber-600 dark:text-amber-400 px-1 leading-relaxed"
+          >
+            该任务已完成，转移后将同步调整原计划与目标计划的完成进度。
+          </p>
+        </div>
+
+        <!-- 搜索框 -->
+        <div class="relative">
+          <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            v-model="transferSearchKeyword"
+            placeholder="搜索目标计划名称或分类..."
+            class="h-10 pl-9"
+            :disabled="transferPlansLoading || transferringTask"
+          />
+        </div>
+
+        <!-- 可选目标计划列表 -->
+        <div v-if="transferPlansLoading" class="flex items-center justify-center py-8 text-xs text-muted-foreground">
+          <Loader2 class="mr-2 h-4 w-4 animate-spin text-brand" />
+          加载计划列表中...
+        </div>
+        <div
+          v-else-if="filteredTransferPlans.length === 0"
+          class="py-8 text-center text-xs text-muted-foreground"
+        >
+          {{ transferSearchKeyword.trim() ? '未找到匹配的计划' : '暂无可转移的其他计划' }}
+        </div>
+        <div v-else class="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+          <button
+            v-for="item in filteredTransferPlans"
+            :key="item.id"
+            type="button"
+            class="w-full flex items-center justify-between gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer"
+            :class="
+              selectedTargetPlanId === item.id
+                ? 'border-brand bg-brand-soft/60'
+                : 'border-border bg-card hover:bg-subtle'
+            "
+            :disabled="transferringTask"
+            @click="selectedTargetPlanId = item.id ?? null"
+          >
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 min-w-0">
+                <span :class="['h-2 w-2 rounded-full shrink-0', getCategoryDotClass(item.categoryId || item.catId)]" />
+                <span class="truncate text-sm font-medium text-foreground">{{ item.title }}</span>
+              </div>
+              <div class="flex items-center gap-2 pl-4 text-xs text-muted-foreground">
+                <span v-if="item.categoryName" class="truncate max-w-[120px]">{{ item.categoryName }}</span>
+                <StatusBadge :tone="getPlanStatusMeta(item.status, item.statusName).tone">
+                  {{ getPlanStatusMeta(item.status, item.statusName).label }}
+                </StatusBadge>
+                <span class="tabular-nums">{{ item.complNum ?? 0 }}/{{ item.expNum ?? 0 }}</span>
+              </div>
+            </div>
+            <Check
+              v-if="selectedTargetPlanId === item.id"
+              class="h-4 w-4 text-brand shrink-0"
+            />
+          </button>
+        </div>
+      </div>
+
+      <template #footer>
+        <Button variant="outline" class="h-10" :disabled="transferringTask" @click="cancelTransferTask">取消</Button>
+        <Button
+          class="h-10"
+          :disabled="!selectedTargetPlanId || transferringTask"
+          @click="confirmTransferTask"
+        >
+          {{ transferringTask ? '转移中...' : '确认转移' }}
+        </Button>
+      </template>
+    </AdaptiveModal>
+
     <!-- 删除任务确认弹窗 -->
     <ConfirmModal
       :open="Boolean(deleteTaskTarget)"
@@ -408,7 +502,7 @@ import {
 } from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { CalendarDate } from '@internationalized/date'
-import { ChevronLeft, ListTodo, Plus } from 'lucide-vue-next'
+import { ChevronLeft, ListTodo, Plus, Check, Search, Loader2 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
@@ -418,13 +512,19 @@ import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
-import { CHINESE_CALENDAR_LOCALE, getCategoryDotClass, getPriorityMeta } from '@/constants/ui'
+import {
+  CHINESE_CALENDAR_LOCALE,
+  getCategoryDotClass,
+  getPlanStatusMeta,
+  getPriorityMeta,
+} from '@/constants/ui'
 import { formatDate } from '@/utils/index'
 import {
   type Task,
   type Plan,
   type TaskQueryParam,
   getPlan,
+  getPlanList,
   getTaskList,
   addTask,
   updateTask,
@@ -432,6 +532,7 @@ import {
   completeTask,
   cancelTask,
   deleteTask,
+  transferTask,
 } from '@/api'
 
 interface Props {
@@ -478,6 +579,43 @@ const submittingSchedule = ref(false)
 
 const deleteTaskTarget = ref<Task | null>(null)
 const deletingTask = ref(false)
+
+const transferTaskTarget = ref<Task | null>(null)
+const transferPlans = ref<Plan[]>([])
+const transferPlansLoading = ref(false)
+const transferSearchKeyword = ref('')
+const selectedTargetPlanId = ref<number | null>(null)
+const transferringTask = ref(false)
+
+const isTransferTaskFinished = computed(() => {
+  const s = Number(transferTaskTarget.value?.status ?? 0)
+  return s === 5 || s === 1
+})
+
+const TRANSFER_STATUS_ORDER: Record<number, number> = {
+  5: 0,
+  0: 1,
+  20: 2,
+  15: 3,
+}
+
+const filteredTransferPlans = computed(() => {
+  const keyword = transferSearchKeyword.value.trim().toLowerCase()
+  return transferPlans.value
+    .filter((p) => p.id !== undefined && p.id !== props.planId && Number(p.status) !== 50)
+    .filter((p) => {
+      if (!keyword) return true
+      const titleMatch = (p.title || '').toLowerCase().includes(keyword)
+      const categoryMatch = (p.categoryName || '').toLowerCase().includes(keyword)
+      return titleMatch || categoryMatch
+    })
+    .sort((a, b) => {
+      const orderA = TRANSFER_STATUS_ORDER[Number(a.status)] ?? 99
+      const orderB = TRANSFER_STATUS_ORDER[Number(b.status)] ?? 99
+      if (orderA !== orderB) return orderA - orderB
+      return Number(a.priority ?? 99) - Number(b.priority ?? 99)
+    })
+})
 
 const timeOptions = computed(() => {
   const options: string[] = []
@@ -760,6 +898,63 @@ async function submitSchedule() {
 function requestDeleteTask(task: Task) {
   if (!task.id || !props.planId) return
   deleteTaskTarget.value = task
+}
+
+async function startTransferTask(task: Task) {
+  if (!task.id || !props.planId) return
+  transferTaskTarget.value = task
+  selectedTargetPlanId.value = null
+  transferSearchKeyword.value = ''
+  transferPlansLoading.value = true
+  try {
+    const response = await getPlanList({})
+    if (response && response.code === 0 && Array.isArray(response.data)) {
+      transferPlans.value = response.data
+    } else {
+      transferPlans.value = []
+      toast.error('加载目标计划失败: ' + (response?.message || '未知错误'))
+    }
+  } catch (error) {
+    console.error('加载目标计划出错:', error)
+    transferPlans.value = []
+    toast.error('加载目标计划出错')
+  } finally {
+    transferPlansLoading.value = false
+  }
+}
+
+function cancelTransferTask() {
+  transferTaskTarget.value = null
+  transferPlans.value = []
+  transferSearchKeyword.value = ''
+  selectedTargetPlanId.value = null
+}
+
+async function confirmTransferTask() {
+  const target = transferTaskTarget.value
+  const targetPlanId = selectedTargetPlanId.value
+  if (!target?.id || !targetPlanId || !props.planId) return
+
+  const targetPlan = transferPlans.value.find((p) => p.id === targetPlanId)
+  const targetPlanTitle = targetPlan?.title || '目标计划'
+
+  try {
+    transferringTask.value = true
+    const response = await transferTask(target.id, targetPlanId)
+    if (response && response.code === 0) {
+      toast.success(`已转移至「${targetPlanTitle}」`)
+      cancelTransferTask()
+      await reloadAll(props.planId)
+      emit('planUpdated')
+    } else {
+      toast.error(response?.message || '转移任务失败')
+    }
+  } catch (error) {
+    console.error('转移任务出错:', error)
+    toast.error('转移任务出错')
+  } finally {
+    transferringTask.value = false
+  }
 }
 
 async function confirmDeleteTask() {

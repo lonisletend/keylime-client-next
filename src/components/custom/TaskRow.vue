@@ -7,6 +7,7 @@ import {
   EllipsisVertical,
   Edit,
   Eye,
+  ArrowRightLeft,
   Trash2,
   LoaderCircle,
 } from 'lucide-vue-next'
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   edit: [task: Task]
   schedule: [task: Task]
   'view-schedule': [task: Task]
+  transfer: [task: Task]
   delete: [task: Task]
 }>()
 
@@ -131,6 +133,10 @@ function handleRowClick() {
         >
           <CalendarClock class="mr-2 h-4 w-4" />
           {{ isScheduling ? '重新安排' : '安排日程' }}
+        </DropdownMenuItem>
+        <DropdownMenuItem @click="emit('transfer', props.task)" class="cursor-pointer">
+          <ArrowRightLeft class="mr-2 h-4 w-4" />
+          转移到其他计划
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

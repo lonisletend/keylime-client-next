@@ -342,6 +342,22 @@ export async function deleteTask(taskId: number | string): Promise<ApiResponse |
   }
 }
 
+export async function transferTask(
+  taskId: number | string,
+  targetPlanId: number | string
+): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/task/transfer`, {
+      id: Number(taskId),
+      targetPlanId: Number(targetPlanId),
+    });
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
 // Test API
 export async function test(): Promise<ApiResponse | undefined> {
   try {
