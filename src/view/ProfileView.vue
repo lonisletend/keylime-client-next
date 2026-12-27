@@ -5,10 +5,6 @@ import {
   HomeIcon,
   CalendarCheck,
   LogOutIcon,
-  Timer,
-  Pause,
-  Play,
-  Square,
   Smartphone,
   ChevronRight,
   Monitor,
@@ -26,7 +22,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
 import { useCategories } from '@/composables/useCategories'
-import { usePomodoro } from '@/composables/usePomodoro'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme, type ThemeMode } from '@/composables/useTheme'
 import { useWebPush, cleanupPushSubscriptionOnLogout } from '@/composables/useWebPush'
@@ -34,7 +29,6 @@ import { getCategoryDotClass } from '@/constants/ui'
 
 const router = useRouter()
 const { categories, categoriesLoading, loadCategories, resetCategories } = useCategories()
-const pomodoro = usePomodoro()
 const { isMobile, isDesktop } = useLayoutMode()
 const { themeMode, setThemeMode } = useTheme()
 const webPush = useWebPush()
@@ -69,14 +63,6 @@ function openCategory(categoryId: number) {
 
 function openSchedule() {
   router.push({ name: 'ScheduleMode' })
-}
-
-function openPomodoroTask() {
-  if (pomodoro.activeTaskId.value) {
-    router.push({ name: 'ScheduleMode', params: { taskId: String(pomodoro.activeTaskId.value) } })
-  } else {
-    router.push({ name: 'ScheduleMode' })
-  }
 }
 
 async function handleLogout() {
@@ -303,52 +289,6 @@ async function handleLogout() {
               </div>
             </div>
           </template>
-        </div>
-
-        <!-- 活跃番茄钟快捷控制卡片 -->
-        <div
-          v-if="pomodoro.hasActiveSession.value"
-          class="bg-card rounded-xl border border-emerald-500/30 p-4 space-y-3 shadow-2xs"
-        >
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 text-brand font-medium text-sm">
-              <Timer class="h-4 w-4" />
-              <span>{{ pomodoro.isRunning.value ? '番茄专注进行中' : '番茄专注已暂停' }}</span>
-            </div>
-            <span class="font-mono text-xl font-bold text-brand tabular-nums">
-              {{ pomodoro.formatTime(pomodoro.remainingTime.value) }}
-            </span>
-          </div>
-          <div v-if="pomodoro.activeTaskTitle.value" class="text-sm text-muted-foreground truncate">
-            关联任务：{{ pomodoro.activeTaskTitle.value }}
-          </div>
-          <div class="flex items-center gap-2">
-            <Button
-              variant="outline"
-              class="flex-1 h-10"
-              @click="pomodoro.toggleTimer()"
-            >
-              <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 mr-1.5" />
-              <Play v-else class="h-4 w-4 mr-1.5" />
-              {{ pomodoro.isRunning.value ? '暂停' : '继续' }}
-            </Button>
-            <Button
-              variant="outline"
-              class="h-10 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300"
-              @click="pomodoro.stopTimer()"
-            >
-              <Square class="h-4 w-4 mr-1.5" />
-              结束
-            </Button>
-            <Button
-              v-if="pomodoro.activeTaskId.value"
-              variant="default"
-              class="h-10"
-              @click="openPomodoroTask"
-            >
-              查看
-            </Button>
-          </div>
         </div>
 
         <!-- 计划分类快捷入口 -->

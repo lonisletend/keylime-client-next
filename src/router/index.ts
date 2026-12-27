@@ -43,6 +43,11 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/view/ScheduleModeView.vue'),
       },
       {
+        path: '/focus',
+        name: 'FocusMode',
+        component: () => import('@/view/FocusView.vue'),
+      },
+      {
         path: '/me',
         name: 'ProfileMode',
         component: () => import('@/view/ProfileView.vue'),

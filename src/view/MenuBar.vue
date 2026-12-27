@@ -107,6 +107,14 @@
       </ul>
     </div>
 
+    <!-- 底部番茄钟全局入口 -->
+    <div
+      class="border-t border-border-subtle flex-shrink-0"
+      :class="props.collapsed ? 'p-2 flex justify-center' : 'px-3 py-2.5'"
+    >
+      <SidebarPomodoro :collapsed="props.collapsed" />
+    </div>
+
     <!-- 底部用户信息 -->
     <div class="border-t border-border-subtle flex-shrink-0" :class="props.collapsed ? 'p-2 flex justify-center' : 'p-3'">
       <DropdownMenu>
@@ -195,6 +203,7 @@ import { useCategories } from '@/composables/useCategories'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme } from '@/composables/useTheme'
 import { getCategoryDotClass } from '@/constants/ui'
+import SidebarPomodoro from '@/components/custom/SidebarPomodoro.vue'
 
 interface Props {
   collapsed?: boolean

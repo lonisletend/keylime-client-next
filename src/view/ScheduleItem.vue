@@ -24,18 +24,6 @@
           <Button
             variant="ghost"
             size="icon"
-            class="h-9 w-9 cursor-pointer"
-            :class="showPomodoroTimer ? 'bg-brand-soft text-brand' : 'text-muted-foreground hover:text-foreground'"
-            title="番茄钟"
-            @click="togglePomodoroTimer"
-          >
-            <Clock class="w-[18px] h-[18px]" />
-            <span class="sr-only">番茄钟</span>
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
             class="relative h-9 w-9 cursor-pointer"
             :class="saveStatus === 'pending' ? 'text-foreground' : 'text-muted-foreground'"
             :title="saveStatus === 'saving' ? '保存中' : saveStatus === 'pending' ? '保存' : '已保存'"
@@ -77,30 +65,6 @@
       <div class="flex items-center gap-2 flex-shrink-0">
         <Loader2 v-if="loading" class="animate-spin h-4 w-4 text-brand" />
 
-        <Transition
-          enter-active-class="transition-all duration-200 ease-out"
-          enter-from-class="opacity-0 scale-95"
-          enter-to-class="opacity-100 scale-100"
-          leave-active-class="transition-all duration-150 ease-in"
-          leave-from-class="opacity-100 scale-100"
-          leave-to-class="opacity-0 scale-95"
-        >
-          <div v-show="showPomodoroTimer">
-            <PomodoroTimer :task-id="scheduleItem.taskId" :task-title="scheduleItem.taskTitle" />
-          </div>
-        </Transition>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-9 w-9 cursor-pointer"
-          :class="showPomodoroTimer ? 'bg-brand-soft text-brand' : 'text-muted-foreground hover:text-foreground'"
-          title="番茄钟"
-          @click="togglePomodoroTimer"
-        >
-          <Clock class="w-4 h-4" />
-        </Button>
-
         <Button
           :variant="isCompleted ? 'outline' : 'default'"
           class="h-9 flex items-center gap-1.5 cursor-pointer"
@@ -112,14 +76,6 @@
         </Button>
       </div>
     </header>
-
-    <!-- 移动端展开式番茄钟条 -->
-    <div
-      v-if="props.showBack && showPomodoroTimer"
-      class="flex items-center justify-center px-4 py-2 border-b border-border-subtle bg-subtle/60 flex-shrink-0"
-    >
-      <PomodoroTimer :task-id="scheduleItem.taskId" :task-title="scheduleItem.taskTitle" />
-    </div>
 
     <!-- 无选中任务空态（不再渲染假标题和空 Vditor） -->
     <div v-if="!props.taskId" class="flex-1 flex items-center justify-center">
@@ -210,14 +166,12 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue'
-import { Check, ChevronLeft, Clock, Loader2, Save } from 'lucide-vue-next'
+import { Check, ChevronLeft, Loader2, Save } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
-import PomodoroTimer from '@/components/custom/PomodoroTimer.vue'
 import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import { getTaskById, updateTask, completeTask } from '@/api'
-import { usePomodoro } from '@/composables/usePomodoro'
 import { getTaskStatusMeta } from '@/constants/ui'
 import { toast } from 'vue-sonner'
 
@@ -235,9 +189,6 @@ const emit = defineEmits<{
   taskCompleted: [taskId: number]
   back: []
 }>()
-
-const pomodoro = usePomodoro()
-const showPomodoroTimer = ref(pomodoro.hasActiveSession.value)
 
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -337,10 +288,6 @@ const manualSave = async () => {
 const handleBack = async () => {
   await flushPendingSave()
   emit('back')
-}
-
-const togglePomodoroTimer = () => {
-  showPomodoroTimer.value = !showPomodoroTimer.value
 }
 
 watch(

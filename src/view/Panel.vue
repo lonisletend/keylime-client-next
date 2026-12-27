@@ -12,7 +12,7 @@
     </div>
   </div>
 
-  <!-- 移动 / Pad 竖屏：单屏内容 + 全局番茄钟条 + 底部 3-Tab 栏 -->
+  <!-- 移动 / Pad 竖屏：单屏内容 + 详情页活跃番茄钟条 + 底部 4-Tab 栏 -->
   <div
     v-else
     class="w-full min-h-dvh flex flex-col pt-mobile-header"
@@ -21,38 +21,56 @@
       !isMobileDetailActive ? 'pb-mobile-tabbar' : 'pb-safe',
     ]"
   >
-    <!-- 全局活跃番茄钟悬浮条 -->
+    <!-- 详情页按需显示的活跃番茄钟状态条 -->
     <div
       v-if="showGlobalPomodoroBanner"
-      class="flex items-center justify-between gap-2 px-3 py-2 bg-brand-soft border-b border-emerald-500/20 text-foreground flex-shrink-0"
-      @click="goToPomodoroTask"
+      class="flex items-center justify-between gap-2 px-3 py-2 border-b text-foreground flex-shrink-0"
+      :class="
+        isBreak
+          ? 'bg-sky-50 dark:bg-sky-500/12 border-sky-500/20'
+          : 'bg-brand-soft border-emerald-500/20'
+      "
+      @click="goToFocus"
     >
       <div class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
-        <Timer class="h-4 w-4 text-brand flex-shrink-0" :class="pomodoro.isRunning.value ? 'animate-pulse' : ''" />
-        <span class="font-mono text-sm font-bold text-brand flex-shrink-0 tabular-nums">
-          {{ pomodoro.formatTime(pomodoro.remainingTime.value) }}
+        <Timer
+          class="h-4 w-4 flex-shrink-0"
+          :class="[
+            isBreak ? 'text-sky-600 dark:text-sky-400' : 'text-brand',
+            pomodoro.isRunning.value ? 'animate-pulse' : '',
+          ]"
+        />
+        <span
+          class="font-mono text-sm font-bold flex-shrink-0 tabular-nums"
+          :class="isBreak ? 'text-sky-600 dark:text-sky-400' : 'text-brand'"
+        >
+          {{ pomodoro.formattedTime.value }}
         </span>
         <span class="text-xs text-muted-foreground truncate">
-          {{ pomodoro.activeTaskTitle.value || (pomodoro.isRunning.value ? '专注中' : '已暂停') }}
+          {{ bannerLabel }}
         </span>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-500/15 active:bg-emerald-500/25 transition-colors"
+          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-background/60 active:bg-background/80 transition-colors"
           :aria-label="pomodoro.isRunning.value ? '暂停番茄钟' : '继续番茄钟'"
           @click.stop="pomodoro.toggleTimer()"
         >
           <Pause v-if="pomodoro.isRunning.value" class="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <Play v-else class="h-4 w-4 text-brand" />
+          <Play
+            v-else
+            class="h-4 w-4"
+            :class="isBreak ? 'text-sky-600 dark:text-sky-400' : 'text-brand'"
+          />
         </button>
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-emerald-500/15 active:bg-emerald-500/25 transition-colors"
-          aria-label="停止番茄钟"
+          class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-background/60 active:bg-background/80 transition-colors text-muted-foreground"
+          aria-label="重置番茄钟"
           @click.stop="pomodoro.stopTimer()"
         >
-          <Square class="h-3.5 w-3.5 text-rose-500" />
+          <RotateCcw class="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
@@ -62,13 +80,13 @@
       <router-view />
     </div>
 
-    <!-- 底部 3-Tab 导航栏（不透明背景，进入详情页自动隐藏） -->
+    <!-- 底部 4-Tab 导航栏（不透明背景，进入详情页自动隐藏） -->
     <nav
       v-if="!isMobileDetailActive"
       class="fixed bottom-0 inset-x-0 z-30 bg-background border-t border-border pb-safe"
       aria-label="主导航"
     >
-      <div class="max-w-3xl mx-auto grid grid-cols-3">
+      <div class="max-w-3xl mx-auto grid grid-cols-4">
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
@@ -90,6 +108,28 @@
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
+          :class="focusTabColorClass"
+          @click="goTab('FocusMode')"
+        >
+          <span class="relative inline-flex">
+            <Timer class="h-5 w-5" />
+            <span
+              v-if="!isFocusTabActive && pomodoro.isRunning.value"
+              class="absolute -top-0.5 -right-1 h-2 w-2 rounded-full animate-pulse"
+              :class="isBreak ? 'bg-sky-500 dark:bg-sky-400' : 'bg-brand'"
+            />
+          </span>
+          <span
+            v-if="!isFocusTabActive && pomodoro.hasActiveSession.value"
+            class="text-[11px] leading-none font-mono font-semibold tabular-nums"
+          >
+            {{ pomodoro.formattedTime.value }}
+          </span>
+          <span v-else class="text-[11px] leading-none">专注</span>
+        </button>
+        <button
+          type="button"
+          class="flex flex-col items-center justify-center gap-1 min-h-[54px] transition-colors"
           :class="isProfileTabActive ? 'text-brand font-medium' : 'text-muted-foreground'"
           @click="goTab('ProfileMode')"
         >
@@ -104,7 +144,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ListTodo, CalendarCheck, UserRound, Timer, Pause, Play, Square } from 'lucide-vue-next'
+import { ListTodo, CalendarCheck, UserRound, Timer, Pause, Play, RotateCcw } from 'lucide-vue-next'
 import MenuBar from './MenuBar.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { usePomodoro } from '@/composables/usePomodoro'
@@ -120,30 +160,41 @@ const isMobileDetailActive = computed(() => {
 
 const isPlanTabActive = computed(() => route.name === 'PlanMode')
 const isScheduleTabActive = computed(() => route.name === 'ScheduleMode')
+const isFocusTabActive = computed(() => route.name === 'FocusMode')
 const isProfileTabActive = computed(() => route.name === 'ProfileMode')
 
-const showGlobalPomodoroBanner = computed(() => {
-  if (!pomodoro.hasActiveSession.value) return false
-  if (
-    route.name === 'ScheduleMode' &&
-    route.params.taskId &&
-    (pomodoro.activeTaskId.value === null || Number(route.params.taskId) === pomodoro.activeTaskId.value)
-  ) {
-    return false
+const isBreak = computed(() => pomodoro.mode.value === 'break')
+
+const focusTabColorClass = computed(() => {
+  if (isFocusTabActive.value) {
+    return isBreak.value ? 'text-sky-600 dark:text-sky-400 font-medium' : 'text-brand font-medium'
   }
-  return true
+  if (pomodoro.hasActiveSession.value) {
+    return isBreak.value ? 'text-sky-600 dark:text-sky-400' : 'text-brand'
+  }
+  return 'text-muted-foreground'
 })
 
-function goTab(name: 'PlanMode' | 'ScheduleMode' | 'ProfileMode') {
+const bannerLabel = computed(() => {
+  if (pomodoro.note.value.trim()) {
+    return pomodoro.note.value
+  }
+  if (pomodoro.isRunning.value) {
+    return isBreak.value ? '休息中' : '专注中'
+  }
+  return '已暂停'
+})
+
+const showGlobalPomodoroBanner = computed(() => {
+  return isMobileDetailActive.value && pomodoro.hasActiveSession.value
+})
+
+function goTab(name: 'PlanMode' | 'ScheduleMode' | 'FocusMode' | 'ProfileMode') {
   if (route.name === name && !isMobileDetailActive.value) return
   router.push({ name })
 }
 
-function goToPomodoroTask() {
-  if (pomodoro.activeTaskId.value) {
-    router.push({ name: 'ScheduleMode', params: { taskId: String(pomodoro.activeTaskId.value) } })
-  } else {
-    router.push({ name: 'ScheduleMode' })
-  }
+function goToFocus() {
+  router.push({ name: 'FocusMode' })
 }
 </script>
