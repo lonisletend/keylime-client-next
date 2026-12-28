@@ -451,7 +451,7 @@ async function handleSubmit() {
           :disabled="saving"
         />
         <p class="text-[11px] text-muted-foreground">
-          生成的实例将自动附带日期后缀，如「{{ form.title.trim() || '上班打卡' }} (12-28)」
+          生成的实例将自动附带日期后缀，如「{{ form.title.trim() || '上班打卡' }} ({{ formatDateValueDisplay(startDateValue) || formatDateValueDisplay(todayDateValue()) }})」
         </p>
       </div>
 
