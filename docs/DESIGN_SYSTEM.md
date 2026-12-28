@@ -34,13 +34,13 @@
 - 默认 `'system'`，自动监听 `prefers-color-scheme: dark` 实时切换。
 - 支持 `'system' | 'light' | 'dark'` 三态手动覆盖，持久化至 `localStorage['keylime:theme']`。
 - [index.html](file:///home/yangxj/workspace/multi-work/keylime/keylime-client-next/index.html) 内联脚本在首帧渲染前完成 `html.dark`、`colorScheme` 与 `<meta name="theme-color">` 初始化，避免首屏闪烁（FOUC）。
-- `vue-sonner` Toaster 与 `Vditor` 编辑器（`theme` / `content-theme` / `hljs`）均随主题实时同步。
+- `vue-sonner` Toaster 与 `Markalone` 编辑器均随主题实时同步。
 
 ## 4. 公共组件规范
 - `StatusBadge.vue`：全站统一圆角状态/优先级徽章。
 - `StateView.vue`：统一 `loading`（`Loader2`）、`empty`、`error` 三态展示。
 - `ConfirmModal.vue`：基于 `AdaptiveModal` 的自适应确认弹窗，全站禁止使用原生 `window.confirm()`。
 - `ProgressBar.vue`：TS 版双层进度条，支持暗黑模式。
-- `Editor.vue`：单层边框，统一使用 CSS 变量与动态 Vditor 主题。
+- `Editor.vue`：单层边框，基于 `markalone` 实现无工具栏即时渲染，统一使用 `--ma-*` CSS 变量与明暗主题同步。
 - 所有日历组件统一绑定 `CHINESE_CALENDAR_LOCALE`（`zh-CN`，周一开始）。
 - 所有数字、日期、百分比与倒计时统一使用 `tabular-nums`。

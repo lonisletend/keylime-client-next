@@ -77,7 +77,7 @@
       </div>
     </header>
 
-    <!-- 无选中任务空态（不再渲染假标题和空 Vditor） -->
+    <!-- 无选中任务空态（不再渲染假标题和空编辑器） -->
     <div v-if="!props.taskId" class="flex-1 flex items-center justify-center">
       <StateView
         type="empty"
