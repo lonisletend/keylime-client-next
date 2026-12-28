@@ -10,6 +10,7 @@ import {
   ArrowRightLeft,
   Trash2,
   LoaderCircle,
+  Repeat,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import {
@@ -86,11 +87,24 @@ function handleRowClick() {
         {{ props.task.title }}
       </div>
       <div
-        v-if="props.task.scheduleTime"
-        class="mt-0.5 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 tabular-nums"
+        v-if="props.task.scheduleTime || props.task.recurringId"
+        class="mt-0.5 flex items-center gap-2 text-xs tabular-nums"
       >
-        <CalendarClock class="h-3 w-3 flex-shrink-0" />
-        <span>{{ formattedScheduleTime }}</span>
+        <span
+          v-if="props.task.scheduleTime"
+          class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400"
+        >
+          <CalendarClock class="h-3 w-3 flex-shrink-0" />
+          <span>{{ formattedScheduleTime }}</span>
+        </span>
+        <span
+          v-if="props.task.recurringId"
+          class="inline-flex items-center gap-1 text-muted-foreground"
+          title="由循环任务自动生成"
+        >
+          <Repeat class="h-3 w-3 flex-shrink-0" />
+          <span>循环</span>
+        </span>
       </div>
     </div>
 

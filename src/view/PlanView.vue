@@ -256,14 +256,28 @@
                   <StatusBadge :tone="getPlanStatusMeta(plan.status, plan.statusName).tone">
                     {{ getPlanStatusMeta(plan.status, plan.statusName).label }}
                   </StatusBadge>
+                  <StatusBadge v-if="Number(plan.type) === 1" tone="emerald">
+                    长期
+                  </StatusBadge>
                 </div>
                 <span class="flex-shrink-0 tabular-nums">
-                  剩余 {{ plan.countDownDay ?? 0 }} 天
+                  {{ Number(plan.type) === 1 ? `已进行 ${plan.currDay ?? 0} 天` : `剩余 ${plan.countDownDay ?? 0} 天` }}
                 </span>
               </div>
 
               <!-- 计划进度条与百分比 -->
-              <div class="space-y-1.5">
+              <div v-if="Number(plan.type) === 1" class="w-full flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums pt-0.5">
+                <div class="flex items-center gap-1 min-w-0">
+                  <Calendar class="w-3 h-3 flex-shrink-0" />
+                  <span class="truncate">
+                    {{ plan.startTime ? formatDate(parseInt(plan.startTime.toString())) : '未设置' }} 起 · 长期有效
+                  </span>
+                </div>
+                <span class="flex-shrink-0 font-medium text-brand">
+                  已完成 {{ plan.complNum ?? 0 }} 项
+                </span>
+              </div>
+              <div v-else class="space-y-1.5">
                 <ProgressBar
                   :actual-ratio="plan.complNumRatio || 0"
                   :expect-ratio="plan.currDayRatio || 0"
@@ -309,6 +323,40 @@
       @update:open="handleModalOpenChange"
     >
       <form id="plan-form" @submit.prevent="savePlan" class="space-y-4 py-1">
+        <!-- 计划类型 -->
+        <div class="space-y-1.5">
+          <Label>计划类型</Label>
+          <div class="grid grid-cols-2 gap-1 rounded-lg bg-subtle p-1">
+            <button
+              type="button"
+              class="h-8 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
+              :class="
+                planForm.type === 0
+                  ? 'bg-background text-brand shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
+              @click="switchPlanType(0)"
+            >
+              目标计划
+            </button>
+            <button
+              type="button"
+              class="h-8 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
+              :class="
+                planForm.type === 1
+                  ? 'bg-background text-brand shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
+              @click="switchPlanType(1)"
+            >
+              长期计划
+            </button>
+          </div>
+          <p v-if="planForm.type === 1" class="text-[11px] text-muted-foreground leading-relaxed">
+            长期计划无截止日期与任务数上限，不会自动完结或逾期，适合挂载日常循环任务。
+          </p>
+        </div>
+
         <!-- 计划标题 -->
         <div class="space-y-1.5">
           <Label for="title">计划标题</Label>
@@ -372,8 +420,8 @@
           </div>
         </div>
 
-        <!-- 计划任务数 -->
-        <div class="space-y-1.5">
+        <!-- 计划任务数（仅目标计划） -->
+        <div v-if="planForm.type === 0" class="space-y-1.5">
           <Label for="expNum">计划任务数</Label>
           <NumberField v-model="planForm.expNum" :min="1" class="w-full">
             <NumberFieldInput id="expNum" placeholder="请输入任务数" class="h-10" />
@@ -428,8 +476,8 @@
           </template>
         </div>
 
-        <!-- 结束时间 -->
-        <div class="space-y-1.5">
+        <!-- 结束时间（仅目标计划） -->
+        <div v-if="planForm.type === 0" class="space-y-1.5">
           <Label>结束时间</Label>
           <Popover v-if="isDesktop" v-model:open="desktopEndPopoverOpen">
             <PopoverTrigger as-child>
@@ -628,6 +676,7 @@ const mobileOpenDatePicker = ref<'start' | 'end' | null>(null)
 
 const planForm = reactive({
   id: null as number | null,
+  type: 0,
   title: '',
   description: '',
   catId: null as number | null,
@@ -883,6 +932,7 @@ function formatDisplayDate(timestamp: number): string {
 
 function resetForm() {
   planForm.id = null
+  planForm.type = 0
   planForm.title = ''
   planForm.description = ''
   planForm.catId = null
@@ -895,6 +945,15 @@ function resetForm() {
   mobileOpenDatePicker.value = null
   desktopStartPopoverOpen.value = false
   desktopEndPopoverOpen.value = false
+}
+
+function switchPlanType(type: number) {
+  planForm.type = type
+  if (type === 1 && !planForm.startTime) {
+    const now = new Date()
+    const today = new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    updateStartTime(today)
+  }
 }
 
 function dateToStartTimestamp(date: DateValue): number {
@@ -957,29 +1016,37 @@ async function savePlan() {
     toast.error('请选择优先级')
     return
   }
-  if (!planForm.expNum || planForm.expNum <= 0) {
-    toast.error('请输入有效的任务数')
-    return
-  }
-  if (!planForm.startTime || !planForm.endTime) {
-    toast.error('请选择开始时间和结束时间')
-    return
-  }
-  if (planForm.startTime >= planForm.endTime) {
-    toast.error('结束时间必须晚于开始时间')
-    return
+  if (planForm.type === 1) {
+    if (!planForm.startTime) {
+      toast.error('请选择开始时间')
+      return
+    }
+  } else {
+    if (!planForm.expNum || planForm.expNum <= 0) {
+      toast.error('请输入有效的任务数')
+      return
+    }
+    if (!planForm.startTime || !planForm.endTime) {
+      toast.error('请选择开始时间和结束时间')
+      return
+    }
+    if (planForm.startTime >= planForm.endTime) {
+      toast.error('结束时间必须晚于开始时间')
+      return
+    }
   }
 
   try {
     saving.value = true
     const planData: Plan = {
+      type: planForm.type,
       title: planForm.title.trim(),
       description: planForm.description,
       catId: planForm.catId,
       priority: planForm.priority,
       startTime: planForm.startTime,
-      endTime: planForm.endTime,
-      expNum: planForm.expNum,
+      endTime: planForm.type === 1 ? 0 : (planForm.endTime ?? 0),
+      expNum: planForm.type === 1 ? 0 : (planForm.expNum ?? 0),
     }
 
     const response = planForm.id
@@ -1020,11 +1087,12 @@ function editPlan(planId: number) {
 
   resetForm()
   planForm.id = plan.id || null
+  planForm.type = Number(plan.type) === 1 ? 1 : 0
   planForm.title = plan.title
   planForm.description = plan.description || ''
   planForm.catId = plan.categoryId || plan.catId || null
   planForm.priority = plan.priority !== undefined ? plan.priority : null
-  planForm.expNum = plan.expNum || null
+  planForm.expNum = planForm.type === 1 ? null : (plan.expNum || null)
 
   if (plan.startTime) {
     const startTimestamp = typeof plan.startTime === 'string' ? parseInt(plan.startTime, 10) : plan.startTime
@@ -1032,7 +1100,7 @@ function editPlan(planId: number) {
     startDate.value = timestampToDateValue(startTimestamp)
   }
 
-  if (plan.endTime) {
+  if (planForm.type === 0 && plan.endTime) {
     const endTimestamp = typeof plan.endTime === 'string' ? parseInt(plan.endTime, 10) : plan.endTime
     planForm.endTime = endTimestamp
     endDate.value = timestampToDateValue(endTimestamp)

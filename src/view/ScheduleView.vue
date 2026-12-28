@@ -211,6 +211,13 @@
                             <span>{{ task.categoryName }}</span>
                           </span>
                           <span class="truncate">{{ task.planTitle }}</span>
+                          <span
+                            v-if="task.recurringId"
+                            class="inline-flex items-center gap-0.5 flex-shrink-0 text-muted-foreground"
+                            title="由循环任务自动生成"
+                          >
+                            <Repeat class="w-3 h-3" />
+                          </span>
                         </div>
                       </div>
 
@@ -250,7 +257,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { CalendarIcon, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-next'
+import { CalendarIcon, ChevronLeft, ChevronRight, RefreshCw, Repeat } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'

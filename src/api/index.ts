@@ -67,6 +67,8 @@ export interface Task {
   isDeleted?: number;
   scheduleTime?: number;
   planId?: number;
+  recurringId?: number | null;
+  occurrenceDate?: number | null;
   planTitle?: string;
   categoryId?: number;
   categoryName?: string;
@@ -464,6 +466,98 @@ export async function unsubscribePush(payload: { id?: number; endpoint?: string 
 export async function sendTestPush(endpoint?: string): Promise<ApiResponse<PushTestResult> | undefined> {
   try {
     const res = await axios.post(`${BASE_URL}/push/test`, endpoint ? { endpoint } : {});
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+// Recurring Task API
+export interface RecurringTask {
+  id?: number;
+  userId?: number;
+  planId: number;
+  title: string;
+  content?: string;
+  repeatType: number; // 1-每天 2-工作日 3-每周 4-每月
+  repeatInterval?: number;
+  repeatDays?: string;
+  scheduleTimeOfDay?: string;
+  remindEnabled?: number; // 1-开启 0-关闭
+  generateCycle: number; // 1-按天 2-按周 3-按月
+  timezone?: string;
+  startDate?: number; // YYYYMMDD
+  endDate?: number; // YYYYMMDD, 0=永久
+  status?: number; // 1-启用 0-暂停
+  lastGeneratedDate?: number;
+  generatedCount?: number;
+  ct?: number;
+  ut?: number;
+}
+
+export async function getRecurringTaskList(params: {
+  planId?: number;
+  status?: number;
+}): Promise<ApiResponse<RecurringTask[]> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/list`, params);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function addRecurringTask(payload: RecurringTask): Promise<ApiResponse<RecurringTask> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/add`, payload);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function updateRecurringTask(payload: RecurringTask): Promise<ApiResponse<RecurringTask> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/update`, payload);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function toggleRecurringTask(id: number): Promise<ApiResponse<RecurringTask> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/toggle/${id}`);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function deleteRecurringTask(
+  id: number,
+  deleteFutureTasks: boolean
+): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/delete`, {
+      id,
+      deleteFutureTasks,
+    });
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function generateRecurringTaskNow(id: number): Promise<ApiResponse<number> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/recurring-task/generate/${id}`);
     return res.data;
   } catch (error) {
     checkError(error);

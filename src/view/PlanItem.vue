@@ -35,6 +35,9 @@
           <span :class="['w-1.5 h-1.5 rounded-full shrink-0', getCategoryDotClass(plan.categoryId || plan.catId)]" />
           <span>{{ plan.categoryName }}</span>
         </span>
+        <StatusBadge v-if="isLongTermPlan" tone="emerald" size="sm">
+          长期
+        </StatusBadge>
         <StatusBadge :tone="getPriorityMeta(plan.priority).tone" size="sm">
           {{ getPriorityMeta(plan.priority).label }}
         </StatusBadge>
@@ -82,6 +85,9 @@
               <span :class="['w-1.5 h-1.5 rounded-full shrink-0', getCategoryDotClass(plan.categoryId || plan.catId)]" />
               <span>{{ plan.categoryName }}</span>
             </span>
+            <StatusBadge v-if="isLongTermPlan" tone="emerald" size="sm">
+              长期
+            </StatusBadge>
             <StatusBadge :tone="getPriorityMeta(plan.priority).tone" size="sm">
               {{ getPriorityMeta(plan.priority).label }}
             </StatusBadge>
@@ -104,30 +110,39 @@
           <div class="rounded-lg bg-subtle px-3 py-2.5">
             <div class="text-xs text-muted-foreground">结束时间</div>
             <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
-              {{ plan.endTime ? formatDate(plan.endTime) : '未设置' }}
+              {{ isLongTermPlan ? '长期有效' : (plan.endTime ? formatDate(plan.endTime) : '未设置') }}
             </div>
           </div>
           <div class="rounded-lg bg-subtle px-3 py-2.5">
-            <div class="text-xs text-muted-foreground">当前天数</div>
+            <div class="text-xs text-muted-foreground">{{ isLongTermPlan ? '已进行天数' : '当前天数' }}</div>
             <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
-              {{ plan.currDay || 0 }} / {{ plan.expDay || 0 }}
-              <span class="text-xs font-medium text-amber-600 dark:text-amber-400">
-                ({{ plan.currDayRatio || 0 }}%)
-              </span>
+              <template v-if="isLongTermPlan">{{ plan.currDay || 0 }} 天</template>
+              <template v-else>
+                {{ plan.currDay || 0 }} / {{ plan.expDay || 0 }}
+                <span class="text-xs font-medium text-amber-600 dark:text-amber-400">
+                  ({{ plan.currDayRatio || 0 }}%)
+                </span>
+              </template>
             </div>
           </div>
           <div class="rounded-lg bg-subtle px-3 py-2.5">
-            <div class="text-xs text-muted-foreground">当前进度</div>
+            <div class="text-xs text-muted-foreground">{{ isLongTermPlan ? '累计完成' : '当前进度' }}</div>
             <div class="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
-              {{ plan.complNum || 0 }} / {{ plan.expNum || 0 }}
-              <span class="text-xs font-medium text-brand">
-                ({{ plan.complNumRatio || 0 }}%)
-              </span>
+              <template v-if="isLongTermPlan">
+                <span class="text-brand">{{ plan.complNum || 0 }}</span> 项
+              </template>
+              <template v-else>
+                {{ plan.complNum || 0 }} / {{ plan.expNum || 0 }}
+                <span class="text-xs font-medium text-brand">
+                  ({{ plan.complNumRatio || 0 }}%)
+                </span>
+              </template>
             </div>
           </div>
         </div>
 
         <ProgressBar
+          v-if="!isLongTermPlan"
           :actual-ratio="plan.complNumRatio || 0"
           :expect-ratio="plan.currDayRatio || 0"
           class="w-full"
@@ -144,17 +159,30 @@
               ({{ awaitTaskList.length + schedulingTaskList.length + finishedTaskList.length }})
             </span>
           </h2>
-          <Button
-            variant="outline"
-            size="icon"
-            class="h-8 w-8 flex-shrink-0 cursor-pointer"
-            title="新增任务"
-            :disabled="!props.planId"
-            @click="startAddTask"
-          >
-            <Plus class="h-4 w-4" />
-            <span class="sr-only">新增任务</span>
-          </Button>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <Button
+              variant="outline"
+              size="icon"
+              class="h-8 w-8 flex-shrink-0 cursor-pointer"
+              title="新增循环任务"
+              :disabled="!props.planId"
+              @click="openCreateRecurringRule"
+            >
+              <Repeat class="h-4 w-4" />
+              <span class="sr-only">新增循环任务</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              class="h-8 w-8 flex-shrink-0 cursor-pointer"
+              title="新增任务"
+              :disabled="!props.planId"
+              @click="startAddTask"
+            >
+              <Plus class="h-4 w-4" />
+              <span class="sr-only">新增任务</span>
+            </Button>
+          </div>
         </div>
 
         <!-- 任务加载状态 -->
@@ -178,6 +206,95 @@
           :class="isDesktop ? 'flex-1 min-h-0' : 'w-full'"
         >
           <div :class="isDesktop ? 'space-y-5 pr-1 sm:pr-3 pb-4' : 'space-y-5 pb-2'">
+            <!-- 循环规则折叠区域 -->
+            <section v-if="recurringRules.length > 0" class="space-y-2">
+              <button
+                type="button"
+                class="w-full flex items-center justify-between gap-2 px-1 py-0.5 text-xs font-medium text-foreground cursor-pointer"
+                @click="recurringExpanded = !recurringExpanded"
+              >
+                <span class="flex items-center gap-2">
+                  <Repeat class="h-3.5 w-3.5 text-brand" />
+                  <span>循环规则</span>
+                  <span class="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] text-brand tabular-nums">
+                    {{ recurringRules.length }}
+                  </span>
+                </span>
+                <ChevronUp v-if="recurringExpanded" class="h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown v-else class="h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+
+              <div v-if="recurringExpanded" class="space-y-2">
+                <div
+                  v-for="rule in recurringRules"
+                  :key="rule.id"
+                  class="flex items-center justify-between gap-2 px-3 py-2.5 bg-card border border-border rounded-lg"
+                  :class="Number(rule.status) === 0 ? 'opacity-70' : ''"
+                >
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-sm font-medium text-foreground truncate">{{ rule.title }}</span>
+                      <StatusBadge :tone="Number(rule.status) === 1 ? 'emerald' : 'slate'">
+                        {{ Number(rule.status) === 1 ? '启用中' : '已暂停' }}
+                      </StatusBadge>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap tabular-nums">
+                      <span>{{ formatRecurringSummary(rule) }}</span>
+                      <Bell
+                        v-if="rule.scheduleTimeOfDay && rule.remindEnabled !== 0"
+                        class="h-3 w-3 text-brand flex-shrink-0"
+                        title="已开启推送提醒"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-0.5 flex-shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 cursor-pointer text-muted-foreground hover:text-foreground"
+                      :title="Number(rule.status) === 1 ? '暂停规则' : '启用规则'"
+                      @click="handleToggleRecurringRule(rule)"
+                    >
+                      <Pause v-if="Number(rule.status) === 1" class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                      <Play v-else class="h-3.5 w-3.5 text-brand" />
+                    </Button>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger as-child>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          class="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <EllipsisVertical class="h-4 w-4" />
+                          <span class="sr-only">循环规则操作</span>
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" class="w-36">
+                        <DropdownMenuItem class="cursor-pointer" @click="handleGenerateRecurringNow(rule)">
+                          <RefreshCw class="mr-2 h-4 w-4" />
+                          立即生成
+                        </DropdownMenuItem>
+                        <DropdownMenuItem class="cursor-pointer" @click="openEditRecurringRule(rule)">
+                          <Edit class="mr-2 h-4 w-4" />
+                          编辑规则
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          class="cursor-pointer text-rose-600 focus:text-rose-600 dark:text-rose-400 dark:focus:text-rose-400"
+                          @click="requestDeleteRecurringRule(rule)"
+                        >
+                          <Trash2 class="mr-2 h-4 w-4" />
+                          删除规则
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <!-- 未完成 -->
             <section class="space-y-2">
               <div class="flex items-center gap-2 text-xs font-medium text-amber-600 dark:text-amber-400 px-1">
@@ -449,7 +566,7 @@
                 <StatusBadge :tone="getPlanStatusMeta(item.status, item.statusName).tone">
                   {{ getPlanStatusMeta(item.status, item.statusName).label }}
                 </StatusBadge>
-                <span class="tabular-nums">{{ item.complNum ?? 0 }}/{{ item.expNum ?? 0 }}</span>
+                <span class="tabular-nums">{{ Number(item.type) === 1 ? `已完成 ${item.complNum ?? 0}` : `${item.complNum ?? 0}/${item.expNum ?? 0}` }}</span>
               </div>
             </div>
             <Check
@@ -483,6 +600,54 @@
       @update:open="(open) => { if (!open && !deletingTask) deleteTaskTarget = null }"
       @confirm="confirmDeleteTask"
     />
+
+    <!-- 新增/编辑循环任务弹窗 -->
+    <RecurringTaskModal
+      v-if="props.planId"
+      :open="recurringModalOpen"
+      :plan-id="props.planId"
+      :editing-rule="editingRecurringRule"
+      @update:open="(open) => { recurringModalOpen = open; if (!open) editingRecurringRule = null }"
+      @saved="handleRecurringRuleSaved"
+    />
+
+    <!-- 删除循环规则弹窗 -->
+    <AdaptiveModal
+      :open="Boolean(deleteRecurringTarget)"
+      title="删除循环规则"
+      max-width-class="sm:max-w-sm"
+      @update:open="(open) => { if (!open && !deletingRecurring) deleteRecurringTarget = null }"
+    >
+      <div class="space-y-3 py-1">
+        <p class="text-sm text-foreground leading-relaxed">
+          确定要删除循环规则「{{ deleteRecurringTarget?.title }}」吗？删除后将不再自动生成新任务。
+        </p>
+        <label class="flex items-start gap-2.5 rounded-lg border border-border bg-subtle/60 px-3 py-2.5 cursor-pointer select-none">
+          <input
+            v-model="deleteFutureInstances"
+            type="checkbox"
+            class="mt-0.5 h-4 w-4 accent-emerald-600 cursor-pointer"
+          />
+          <span class="text-xs leading-relaxed">
+            <span class="block font-medium text-foreground">同时删除尚未开始的未来实例任务</span>
+            <span class="block text-muted-foreground mt-0.5">已完成和历史任务不受影响</span>
+          </span>
+        </label>
+      </div>
+      <template #footer>
+        <Button variant="outline" class="h-10" :disabled="deletingRecurring" @click="deleteRecurringTarget = null">
+          取消
+        </Button>
+        <Button
+          variant="destructive"
+          class="h-10"
+          :disabled="deletingRecurring"
+          @click="confirmDeleteRecurringRule"
+        >
+          {{ deletingRecurring ? '删除中...' : '确认删除' }}
+        </Button>
+      </template>
+    </AdaptiveModal>
   </div>
 </template>
 
@@ -502,12 +667,37 @@ import {
 } from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { CalendarDate } from '@internationalized/date'
-import { ChevronLeft, ListTodo, Plus, Check, Search, Loader2 } from 'lucide-vue-next'
+import {
+  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
+  ListTodo,
+  Plus,
+  Check,
+  Search,
+  Loader2,
+  Repeat,
+  Bell,
+  Pause,
+  Play,
+  EllipsisVertical,
+  RefreshCw,
+  Edit,
+  Trash2,
+} from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
 import ConfirmModal from '@/components/custom/ConfirmModal.vue'
 import ProgressBar from '@/components/custom/ProgressBar.vue'
+import RecurringTaskModal from '@/components/custom/RecurringTaskModal.vue'
 import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
@@ -523,6 +713,7 @@ import {
   type Task,
   type Plan,
   type TaskQueryParam,
+  type RecurringTask,
   getPlan,
   getPlanList,
   getTaskList,
@@ -533,6 +724,10 @@ import {
   cancelTask,
   deleteTask,
   transferTask,
+  getRecurringTaskList,
+  toggleRecurringTask,
+  deleteRecurringTask,
+  generateRecurringTaskNow,
 } from '@/api'
 
 interface Props {
@@ -556,6 +751,15 @@ const { isDesktop } = useLayoutMode()
 const plan = ref<Plan | null>(null)
 const planLoading = ref(false)
 const planError = ref<string | null>(null)
+const isLongTermPlan = computed(() => Number(plan.value?.type) === 1)
+
+const recurringRules = ref<RecurringTask[]>([])
+const recurringExpanded = ref(true)
+const recurringModalOpen = ref(false)
+const editingRecurringRule = ref<RecurringTask | null>(null)
+const deleteRecurringTarget = ref<RecurringTask | null>(null)
+const deleteFutureInstances = ref(true)
+const deletingRecurring = ref(false)
 
 const awaitTaskList = ref<Task[]>([])
 const schedulingTaskList = ref<Task[]>([])
@@ -722,8 +926,139 @@ async function fetchTaskData(planId: number) {
   }
 }
 
+async function fetchRecurringRules(planId: number) {
+  try {
+    const response = await getRecurringTaskList({ planId })
+    if (response && response.code === 0 && Array.isArray(response.data)) {
+      recurringRules.value = response.data
+    } else {
+      recurringRules.value = []
+    }
+  } catch (error) {
+    console.error('获取循环规则失败:', error)
+    recurringRules.value = []
+  }
+}
+
+const WEEKDAY_LABELS = ['', '一', '二', '三', '四', '五', '六', '日']
+
+function formatRecurringSummary(rule: RecurringTask): string {
+  const interval = Math.max(1, Number(rule.repeatInterval) || 1)
+  let repeatDesc = ''
+  if (rule.repeatType === 1) {
+    repeatDesc = interval === 1 ? '每天' : `每${interval}天`
+  } else if (rule.repeatType === 2) {
+    repeatDesc = '工作日'
+  } else if (rule.repeatType === 3) {
+    const days = (rule.repeatDays || '')
+      .split(',')
+      .map((d) => WEEKDAY_LABELS[Number(d.trim())] || '')
+      .filter(Boolean)
+      .map((d) => `周${d}`)
+      .join('、')
+    repeatDesc = interval === 1 ? `每${days}` : `每${interval}周(${days})`
+  } else if (rule.repeatType === 4) {
+    const parts = (rule.repeatDays || '')
+      .split(',')
+      .map((t) => t.trim().toUpperCase())
+      .filter(Boolean)
+      .map((t) => (t === 'L' ? '月末' : `${t}号`))
+      .join('、')
+    repeatDesc = interval === 1 ? `每月${parts}` : `每${interval}月(${parts})`
+  }
+
+  const cycleDesc =
+    rule.generateCycle === 1 ? '按天生成' : rule.generateCycle === 3 ? '按月生成' : '按周生成'
+
+  const pieces = [repeatDesc]
+  if (rule.scheduleTimeOfDay) pieces.push(rule.scheduleTimeOfDay)
+  pieces.push(cycleDesc)
+  return pieces.filter(Boolean).join(' · ')
+}
+
+function openCreateRecurringRule() {
+  if (!props.planId) return
+  editingRecurringRule.value = null
+  recurringModalOpen.value = true
+}
+
+function openEditRecurringRule(rule: RecurringTask) {
+  editingRecurringRule.value = rule
+  recurringModalOpen.value = true
+}
+
+async function handleRecurringRuleSaved() {
+  if (!props.planId) return
+  await Promise.all([fetchRecurringRules(props.planId), fetchTaskData(props.planId)])
+}
+
+async function handleToggleRecurringRule(rule: RecurringTask) {
+  if (!rule.id || !props.planId) return
+  try {
+    const response = await toggleRecurringTask(rule.id)
+    if (response && response.code === 0) {
+      const nextStatus = Number(response.data?.status ?? 0)
+      const generated = response.data?.generatedCount ?? 0
+      if (nextStatus === 1 && generated > 0) {
+        toast.success(`已启用规则，并生成 ${generated} 条当前周期实例`)
+      } else {
+        toast.success(nextStatus === 1 ? '已启用循环规则' : '已暂停循环规则')
+      }
+      await Promise.all([fetchRecurringRules(props.planId), fetchTaskData(props.planId)])
+    } else {
+      toast.error(response?.message || '切换规则状态失败')
+    }
+  } catch (error) {
+    console.error('切换循环规则状态失败:', error)
+    toast.error('切换规则状态出错')
+  }
+}
+
+async function handleGenerateRecurringNow(rule: RecurringTask) {
+  if (!rule.id || !props.planId) return
+  try {
+    const response = await generateRecurringTaskNow(rule.id)
+    if (response && response.code === 0) {
+      const count = response.data ?? 0
+      toast.success(count > 0 ? `已生成 ${count} 条新实例` : '当前周期实例已齐全')
+      await Promise.all([fetchRecurringRules(props.planId), fetchTaskData(props.planId)])
+    } else {
+      toast.error(response?.message || '立即生成失败')
+    }
+  } catch (error) {
+    console.error('立即生成循环任务失败:', error)
+    toast.error('立即生成出错')
+  }
+}
+
+function requestDeleteRecurringRule(rule: RecurringTask) {
+  deleteRecurringTarget.value = rule
+  deleteFutureInstances.value = true
+}
+
+async function confirmDeleteRecurringRule() {
+  const target = deleteRecurringTarget.value
+  if (!target?.id || !props.planId) return
+  try {
+    deletingRecurring.value = true
+    const response = await deleteRecurringTask(target.id, deleteFutureInstances.value)
+    if (response && response.code === 0) {
+      toast.success('循环规则已删除')
+      deleteRecurringTarget.value = null
+      await Promise.all([fetchRecurringRules(props.planId), fetchTaskData(props.planId)])
+    } else {
+      toast.error(response?.message || '删除循环规则失败')
+    }
+  } catch (error) {
+    console.error('删除循环规则失败:', error)
+    toast.error('删除循环规则出错')
+  } finally {
+    deletingRecurring.value = false
+  }
+}
+
 async function reloadAll(planId: number) {
-  await Promise.all([fetchPlanData(planId), fetchTaskData(planId)])
+  await Promise.all([fetchPlanData(planId), fetchTaskData(planId), fetchRecurringRules(planId)])
 }
 
 function startAddTask() {
@@ -1003,6 +1338,7 @@ watch(
       await reloadAll(newPlanId)
     } else {
       plan.value = null
+      recurringRules.value = []
       awaitTaskList.value = []
       schedulingTaskList.value = []
       finishedTaskList.value = []
