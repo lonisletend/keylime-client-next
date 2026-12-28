@@ -329,7 +329,7 @@
           <div class="grid grid-cols-2 gap-1 rounded-lg bg-subtle p-1">
             <button
               type="button"
-              class="h-8 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
+              class="h-9 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
               :class="
                 planForm.type === 0
                   ? 'bg-background text-brand shadow-xs'
@@ -341,7 +341,7 @@
             </button>
             <button
               type="button"
-              class="h-8 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
+              class="h-9 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
               :class="
                 planForm.type === 1
                   ? 'bg-background text-brand shadow-xs'

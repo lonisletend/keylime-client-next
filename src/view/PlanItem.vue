@@ -228,7 +228,7 @@
                 <div
                   v-for="rule in recurringRules"
                   :key="rule.id"
-                  class="flex items-center justify-between gap-2 px-3 py-2.5 bg-card border border-border rounded-lg"
+                  class="flex items-center justify-between gap-2 px-3 py-2.5 bg-card border border-border rounded-lg hover:bg-subtle/70 transition-colors"
                   :class="Number(rule.status) === 0 ? 'opacity-70' : ''"
                 >
                   <div class="flex-1 min-w-0 space-y-1">
@@ -252,12 +252,12 @@
                     <Button
                       variant="ghost"
                       size="icon"
-                      class="h-8 w-8 cursor-pointer text-muted-foreground hover:text-foreground"
+                      class="h-9 w-9 cursor-pointer text-muted-foreground hover:text-foreground"
                       :title="Number(rule.status) === 1 ? '暂停规则' : '启用规则'"
                       @click="handleToggleRecurringRule(rule)"
                     >
-                      <Pause v-if="Number(rule.status) === 1" class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                      <Play v-else class="h-3.5 w-3.5 text-brand" />
+                      <Pause v-if="Number(rule.status) === 1" class="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <Play v-else class="h-4 w-4 text-brand" />
                     </Button>
 
                     <DropdownMenu>
@@ -265,7 +265,7 @@
                         <Button
                           variant="ghost"
                           size="icon"
-                          class="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+                          class="h-9 w-9 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
                           <EllipsisVertical class="h-4 w-4" />
                           <span class="sr-only">循环规则操作</span>
@@ -622,25 +622,36 @@
         <p class="text-sm text-foreground leading-relaxed">
           确定要删除循环规则「{{ deleteRecurringTarget?.title }}」吗？删除后将不再自动生成新任务。
         </p>
-        <label class="flex items-start gap-2.5 rounded-lg border border-border bg-subtle/60 px-3 py-2.5 cursor-pointer select-none">
-          <input
-            v-model="deleteFutureInstances"
-            type="checkbox"
-            class="mt-0.5 h-4 w-4 accent-emerald-600 cursor-pointer"
-          />
+        <button
+          type="button"
+          class="w-full flex items-start gap-2.5 rounded-lg border border-border bg-subtle/60 px-3 py-2.5 text-left cursor-pointer select-none hover:bg-subtle transition-colors"
+          role="checkbox"
+          :aria-checked="deleteFutureInstances"
+          @click="deleteFutureInstances = !deleteFutureInstances"
+        >
+          <span
+            class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors"
+            :class="
+              deleteFutureInstances
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-muted-foreground/40 bg-background'
+            "
+          >
+            <Check v-if="deleteFutureInstances" class="h-3 w-3 stroke-[3]" />
+          </span>
           <span class="text-xs leading-relaxed">
             <span class="block font-medium text-foreground">同时删除尚未开始的未来实例任务</span>
             <span class="block text-muted-foreground mt-0.5">已完成和历史任务不受影响</span>
           </span>
-        </label>
+        </button>
       </div>
       <template #footer>
-        <Button variant="outline" class="h-10" :disabled="deletingRecurring" @click="deleteRecurringTarget = null">
+        <Button variant="outline" class="h-10 flex-1 sm:flex-initial cursor-pointer" :disabled="deletingRecurring" @click="deleteRecurringTarget = null">
           取消
         </Button>
         <Button
           variant="destructive"
-          class="h-10"
+          class="h-10 flex-1 sm:flex-initial cursor-pointer"
           :disabled="deletingRecurring"
           @click="confirmDeleteRecurringRule"
         >

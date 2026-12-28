@@ -1,12 +1,31 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { Bell, Clock, Repeat, Sparkles, X } from 'lucide-vue-next'
+import { CalendarDate, type DateValue } from '@internationalized/date'
+import { Bell, Calendar as CalendarIcon, Clock, Repeat, Sparkles, X } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
 import { Button } from '@/components/ui/button'
+import { Calendar as CalendarComponent } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  NumberField,
+  NumberFieldContent,
+  NumberFieldDecrement,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/number-field'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useLayoutMode } from '@/composables/useLayoutMode'
+import { CHINESE_CALENDAR_LOCALE } from '@/constants/ui'
 import {
   addRecurringTask,
   updateRecurringTask,
@@ -28,6 +47,8 @@ const emit = defineEmits<{
   saved: []
 }>()
 
+const { isDesktop } = useLayoutMode()
+
 const REPEAT_TYPE_OPTIONS = [
   { value: 1, label: '每天' },
   { value: 2, label: '工作日' },
@@ -45,15 +66,25 @@ const WEEKDAY_OPTIONS = [
   { value: 7, label: '日' },
 ]
 
-const MONTHLY_QUICK_DAYS = [1, 5, 10, 15, 20, 25, 28]
+const ALL_MONTHLY_DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 
 const GENERATE_CYCLE_OPTIONS = [
   { value: 1, label: '按天' },
-  { value: 2, label: '按周（推荐）' },
+  { value: 2, label: '按周' },
   { value: 3, label: '按月' },
 ]
 
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'))
+const BASE_MINUTE_OPTIONS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
+
 const saving = ref(false)
+const scheduleHour = ref('')
+const scheduleMinute = ref('')
+const startDateValue = ref<DateValue>()
+const endDateValue = ref<DateValue>()
+const desktopStartPopoverOpen = ref(false)
+const desktopEndPopoverOpen = ref(false)
+const mobileOpenDatePicker = ref<'start' | 'end' | null>(null)
 
 const form = reactive({
   title: '',
@@ -66,32 +97,43 @@ const form = reactive({
   scheduleTimeOfDay: '',
   remindEnabled: true,
   generateCycle: 2,
-  startDateStr: '',
-  endDateStr: '',
 })
 
 const isEditing = computed(() => Boolean(props.editingRule?.id))
 
-function todayDateStr(): string {
+const minuteOptions = computed(() => {
+  if (scheduleMinute.value && !BASE_MINUTE_OPTIONS.includes(scheduleMinute.value)) {
+    return [...BASE_MINUTE_OPTIONS, scheduleMinute.value].sort()
+  }
+  return BASE_MINUTE_OPTIONS
+})
+
+function todayDateValue(): CalendarDate {
   const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
-function intToDateStr(dateInt?: number): string {
-  if (!dateInt || dateInt <= 0) return ''
+function intToDateValue(dateInt?: number): CalendarDate | undefined {
+  if (!dateInt || dateInt <= 0) return undefined
   const s = String(dateInt)
-  if (s.length !== 8) return ''
-  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`
+  if (s.length !== 8) return undefined
+  const y = Number(s.slice(0, 4))
+  const m = Number(s.slice(4, 6))
+  const d = Number(s.slice(6, 8))
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return undefined
+  return new CalendarDate(y, m, d)
 }
 
-function dateStrToInt(str: string): number {
-  if (!str) return 0
-  const digits = str.replace(/-/g, '')
-  const num = Number(digits)
-  return Number.isFinite(num) && digits.length === 8 ? num : 0
+function dateValueToInt(val: DateValue | undefined): number {
+  if (!val) return 0
+  return val.year * 10000 + val.month * 100 + val.day
+}
+
+function formatDateValueDisplay(val: DateValue | undefined): string {
+  if (!val) return ''
+  const m = String(val.month).padStart(2, '0')
+  const d = String(val.day).padStart(2, '0')
+  return `${val.year}-${m}-${d}`
 }
 
 function getBrowserTimezone(): string {
@@ -102,18 +144,89 @@ function getBrowserTimezone(): string {
   }
 }
 
+function syncScheduleTimeString() {
+  if (scheduleHour.value && scheduleMinute.value) {
+    form.scheduleTimeOfDay = `${scheduleHour.value}:${scheduleMinute.value}`
+  } else {
+    form.scheduleTimeOfDay = ''
+  }
+}
+
+function applyScheduleTimeFromString(timeStr?: string) {
+  const raw = (timeStr || '').trim()
+  if (/^\d{2}:\d{2}$/.test(raw)) {
+    const [h, m] = raw.split(':')
+    scheduleHour.value = h
+    scheduleMinute.value = m
+    form.scheduleTimeOfDay = raw
+  } else {
+    scheduleHour.value = ''
+    scheduleMinute.value = ''
+    form.scheduleTimeOfDay = ''
+  }
+}
+
+function handleHourChange(val: unknown) {
+  const h = val ? String(val) : ''
+  scheduleHour.value = h
+  if (h && !scheduleMinute.value) {
+    scheduleMinute.value = '00'
+  }
+  syncScheduleTimeString()
+}
+
+function handleMinuteChange(val: unknown) {
+  const m = val ? String(val) : ''
+  scheduleMinute.value = m
+  if (m && !scheduleHour.value) {
+    scheduleHour.value = '09'
+  }
+  syncScheduleTimeString()
+}
+
+function clearScheduleTime() {
+  scheduleHour.value = ''
+  scheduleMinute.value = ''
+  form.scheduleTimeOfDay = ''
+}
+
+function updateStartDate(val: DateValue | undefined) {
+  if (val) {
+    startDateValue.value = val
+  }
+}
+
+function updateEndDate(val: DateValue | undefined) {
+  endDateValue.value = val
+}
+
+function clearEndDate() {
+  endDateValue.value = undefined
+  desktopEndPopoverOpen.value = false
+  if (mobileOpenDatePicker.value === 'end') {
+    mobileOpenDatePicker.value = null
+  }
+}
+
+function resetPickers() {
+  desktopStartPopoverOpen.value = false
+  desktopEndPopoverOpen.value = false
+  mobileOpenDatePicker.value = null
+}
+
 function resetFromProps() {
+  resetPickers()
   const rule = props.editingRule
   if (rule && rule.id) {
     form.title = rule.title || ''
     form.content = rule.content || ''
     form.repeatType = Number(rule.repeatType) || 2
     form.repeatInterval = Math.max(1, Number(rule.repeatInterval) || 1)
-    form.scheduleTimeOfDay = rule.scheduleTimeOfDay || ''
+    applyScheduleTimeFromString(rule.scheduleTimeOfDay)
     form.remindEnabled = rule.remindEnabled !== 0
     form.generateCycle = Number(rule.generateCycle) || 2
-    form.startDateStr = intToDateStr(rule.startDate) || todayDateStr()
-    form.endDateStr = intToDateStr(rule.endDate)
+    startDateValue.value = intToDateValue(rule.startDate) || todayDateValue()
+    endDateValue.value = intToDateValue(rule.endDate)
 
     if (form.repeatType === 3) {
       const days = (rule.repeatDays || '')
@@ -148,11 +261,11 @@ function resetFromProps() {
     form.weeklyDays = [1, 2, 3, 4, 5]
     form.monthlyDays = [1]
     form.monthlyLastDay = false
-    form.scheduleTimeOfDay = '09:00'
+    applyScheduleTimeFromString('09:00')
     form.remindEnabled = true
     form.generateCycle = 2
-    form.startDateStr = todayDateStr()
-    form.endDateStr = ''
+    startDateValue.value = todayDateValue()
+    endDateValue.value = undefined
   }
 }
 
@@ -161,6 +274,8 @@ watch(
   ([isOpen]) => {
     if (isOpen) {
       resetFromProps()
+    } else {
+      resetPickers()
     }
   },
   { immediate: true },
@@ -191,19 +306,11 @@ function toggleMonthlyLastDay() {
   form.monthlyLastDay = !form.monthlyLastDay
 }
 
-const monthlyCustomDayInput = ref('')
-
-function addCustomMonthlyDay() {
-  const num = Number(monthlyCustomDayInput.value.trim())
-  if (!Number.isInteger(num) || num < 1 || num > 31) {
-    toast.error('请输入 1~31 之间的日期')
-    return
-  }
-  if (!form.monthlyDays.includes(num)) {
-    form.monthlyDays = [...form.monthlyDays, num].sort((a, b) => a - b)
-  }
-  monthlyCustomDayInput.value = ''
-}
+const monthlySelectedSummary = computed(() => {
+  const parts = form.monthlyDays.map((d) => `${d}号`)
+  if (form.monthlyLastDay) parts.push('月末')
+  return parts.join('、')
+})
 
 const serializedRepeatDays = computed(() => {
   if (form.repeatType === 3) {
@@ -232,9 +339,7 @@ const previewText = computed(() => {
       .join('、')
     freqDesc = interval === 1 ? `每${labels}` : `每 ${interval} 周的${labels}`
   } else if (form.repeatType === 4) {
-    const parts = form.monthlyDays.map((d) => `${d}号`)
-    if (form.monthlyLastDay) parts.push('月末')
-    freqDesc = interval === 1 ? `每月 ${parts.join('、')}` : `每 ${interval} 个月的 ${parts.join('、')}`
+    freqDesc = interval === 1 ? `每月 ${monthlySelectedSummary.value}` : `每 ${interval} 个月的 ${monthlySelectedSummary.value}`
   }
 
   const timeDesc = form.scheduleTimeOfDay
@@ -253,6 +358,7 @@ const previewText = computed(() => {
 
 function closeModal() {
   if (saving.value) return
+  resetPickers()
   emit('update:open', false)
 }
 
@@ -270,8 +376,8 @@ async function handleSubmit() {
     toast.error('请至少选择一个日期或月末')
     return
   }
-  const startDate = dateStrToInt(form.startDateStr)
-  const endDate = dateStrToInt(form.endDateStr)
+  const startDate = dateValueToInt(startDateValue.value)
+  const endDate = dateValueToInt(endDateValue.value)
   if (!startDate) {
     toast.error('请选择开始日期')
     return
@@ -310,6 +416,7 @@ async function handleSubmit() {
       } else {
         toast.success(`循环任务已${isEditing.value ? '更新' : '创建'}`)
       }
+      resetPickers()
       emit('update:open', false)
       emit('saved')
     } else {
@@ -369,7 +476,7 @@ async function handleSubmit() {
             v-for="opt in REPEAT_TYPE_OPTIONS"
             :key="opt.value"
             type="button"
-            class="h-8 rounded-md text-xs font-medium transition-all cursor-pointer"
+            class="h-9 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
             :class="
               form.repeatType === opt.value
                 ? 'bg-background text-brand shadow-xs'
@@ -384,13 +491,13 @@ async function handleSubmit() {
         <!-- 周期步长（每天/每周/每月） -->
         <div v-if="form.repeatType !== 2" class="flex items-center gap-2 text-xs text-muted-foreground pt-0.5">
           <span>每</span>
-          <Input
-            v-model.number="form.repeatInterval"
-            type="number"
-            min="1"
-            max="365"
-            class="h-8 w-16 text-center tabular-nums"
-          />
+          <NumberField v-model="form.repeatInterval" :min="1" :max="365" class="w-28">
+            <NumberFieldContent>
+              <NumberFieldDecrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
+              <NumberFieldInput class="h-9 text-center tabular-nums" />
+              <NumberFieldIncrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
+            </NumberFieldContent>
+          </NumberField>
           <span>{{ form.repeatType === 1 ? '天执行一次' : form.repeatType === 3 ? '周' : '个月' }}</span>
         </div>
 
@@ -412,26 +519,28 @@ async function handleSubmit() {
           </button>
         </div>
 
-        <!-- 每月日期 -->
-        <div v-if="form.repeatType === 4" class="space-y-2 pt-1">
-          <div class="flex flex-wrap gap-1.5">
+        <!-- 每月日期网格（1~31 + 月末） -->
+        <div v-if="form.repeatType === 4" class="rounded-lg border border-border bg-subtle/40 p-2 space-y-2">
+          <div class="grid grid-cols-7 gap-1">
             <button
-              v-for="d in MONTHLY_QUICK_DAYS"
+              v-for="d in ALL_MONTHLY_DAYS"
               :key="d"
               type="button"
-              class="h-8 px-2.5 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer"
+              class="h-8 sm:h-9 rounded-md border text-xs font-medium tabular-nums transition-colors cursor-pointer"
               :class="
                 form.monthlyDays.includes(d)
                   ? 'border-brand bg-brand-soft text-brand'
-                  : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                  : 'border-transparent bg-card/80 text-muted-foreground hover:text-foreground hover:border-border'
               "
               @click="toggleMonthlyDay(d)"
             >
-              {{ d }}号
+              {{ d }}
             </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-border-subtle">
             <button
               type="button"
-              class="h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+              class="h-8 px-3 rounded-md border text-xs font-medium transition-colors cursor-pointer flex-shrink-0"
               :class="
                 form.monthlyLastDay
                   ? 'border-brand bg-brand-soft text-brand'
@@ -439,65 +548,70 @@ async function handleSubmit() {
               "
               @click="toggleMonthlyLastDay"
             >
-              月末
+              月末（最后一天）
             </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <Input
-              v-model="monthlyCustomDayInput"
-              type="number"
-              min="1"
-              max="31"
-              placeholder="添加其他日期 (1-31)"
-              class="h-8 text-xs flex-1 tabular-nums"
-              @keyup.enter="addCustomMonthlyDay"
-            />
-            <Button type="button" variant="outline" size="sm" class="h-8 px-2.5 text-xs cursor-pointer" @click="addCustomMonthlyDay">
-              添加
-            </Button>
-          </div>
-
-          <div v-if="form.monthlyDays.length > 0 || form.monthlyLastDay" class="text-[11px] text-muted-foreground tabular-nums">
-            已选：
-            {{
-              [...form.monthlyDays.map((d) => `${d}号`), ...(form.monthlyLastDay ? ['月末'] : [])].join('、')
-            }}
+            <span v-if="monthlySelectedSummary" class="text-[11px] text-muted-foreground truncate tabular-nums">
+              已选：{{ monthlySelectedSummary }}
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- 日程时间与提醒 -->
+      <!-- 日程时间与提醒（项目 Select 组件） -->
       <div class="space-y-2">
-        <Label for="recurring-time">日程时间（可选）</Label>
+        <Label>日程时间（可选）</Label>
         <div class="flex items-center gap-2">
-          <div class="relative flex-1 flex items-center">
-            <Clock class="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
-            <input
-              id="recurring-time"
-              v-model="form.scheduleTimeOfDay"
-              type="time"
-              class="h-10 w-full rounded-md border border-input bg-transparent pl-9 pr-3 text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
+          <Select :model-value="scheduleHour || undefined" @update:model-value="handleHourChange">
+            <SelectTrigger class="flex-1 h-10 tabular-nums cursor-pointer">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <Clock class="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <SelectValue placeholder="时" />
+              </div>
+            </SelectTrigger>
+            <SelectContent class="max-h-[220px] overflow-y-auto">
+              <SelectItem v-for="h in HOUR_OPTIONS" :key="h" :value="h" class="tabular-nums">
+                {{ h }} 时
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <span class="text-sm font-semibold text-muted-foreground select-none">:</span>
+
+          <Select :model-value="scheduleMinute || undefined" @update:model-value="handleMinuteChange">
+            <SelectTrigger class="flex-1 h-10 tabular-nums cursor-pointer">
+              <SelectValue placeholder="分" />
+            </SelectTrigger>
+            <SelectContent class="max-h-[220px] overflow-y-auto">
+              <SelectItem v-for="m in minuteOptions" :key="m" :value="m" class="tabular-nums">
+                {{ m }} 分
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
           <Button
             v-if="form.scheduleTimeOfDay"
             type="button"
             variant="ghost"
             size="icon"
-            class="h-10 w-10 text-muted-foreground hover:text-foreground cursor-pointer"
+            class="h-10 w-10 flex-shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
             title="清空时间（仅生成待办）"
-            @click="form.scheduleTimeOfDay = ''"
+            aria-label="清空日程时间"
+            @click="clearScheduleTime"
           >
             <X class="h-4 w-4" />
           </Button>
         </div>
+
+        <p v-if="!form.scheduleTimeOfDay" class="text-[11px] text-muted-foreground">
+          不选择时间将仅生成为「未完成」待办，不排入日程。
+        </p>
+
         <div
-          v-if="form.scheduleTimeOfDay"
-          class="flex items-center justify-between rounded-lg border border-border bg-subtle/50 px-3 py-2"
+          v-else
+          class="flex items-center justify-between gap-2 rounded-lg border border-border bg-subtle/50 px-3 py-2.5"
         >
           <span class="flex items-center gap-2 text-xs text-foreground">
-            <Bell class="h-3.5 w-3.5 text-brand" />
+            <Bell class="h-3.5 w-3.5 text-brand flex-shrink-0" />
             <span>提前推送日程提醒（Web Push）</span>
           </span>
           <button
@@ -518,13 +632,16 @@ async function handleSubmit() {
 
       <!-- 创建周期 -->
       <div class="space-y-1.5">
-        <Label>创建周期（何时预生成实例）</Label>
+        <Label>
+          创建周期
+          <span class="text-xs font-normal text-muted-foreground">（推荐按周预生成）</span>
+        </Label>
         <div class="grid grid-cols-3 gap-1 rounded-lg bg-subtle p-1">
           <button
             v-for="opt in GENERATE_CYCLE_OPTIONS"
             :key="opt.value"
             type="button"
-            class="h-8 rounded-md text-xs font-medium transition-all cursor-pointer"
+            class="h-9 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer"
             :class="
               form.generateCycle === opt.value
                 ? 'bg-background text-brand shadow-xs'
@@ -537,25 +654,131 @@ async function handleSubmit() {
         </div>
       </div>
 
-      <!-- 起止日期 -->
-      <div class="grid grid-cols-2 gap-3">
+      <!-- 起止日期（移动端单列 / 桌面双列；项目 Calendar 组件） -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- 开始日期 -->
         <div class="space-y-1.5">
-          <Label for="recurring-start">开始日期</Label>
-          <input
-            id="recurring-start"
-            v-model="form.startDateStr"
-            type="date"
-            class="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+          <Label>开始日期</Label>
+          <Popover v-if="isDesktop" v-model:open="desktopStartPopoverOpen">
+            <PopoverTrigger as-child>
+              <Button
+                type="button"
+                variant="outline"
+                class="w-full h-10 justify-start text-left font-normal tabular-nums cursor-pointer"
+                :class="!startDateValue && 'text-muted-foreground'"
+              >
+                <CalendarIcon class="mr-2 h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <span class="truncate">
+                  {{ startDateValue ? formatDateValueDisplay(startDateValue) : '请选择开始日期' }}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent class="w-auto p-0" align="start">
+              <CalendarComponent
+                :model-value="startDateValue"
+                mode="single"
+                :initial-focus="true"
+                v-bind="CHINESE_CALENDAR_LOCALE"
+                @update:model-value="(val) => { updateStartDate(val); desktopStartPopoverOpen = false }"
+              />
+            </PopoverContent>
+          </Popover>
+
+          <template v-else>
+            <Button
+              type="button"
+              variant="outline"
+              class="w-full h-10 justify-start text-left font-normal tabular-nums"
+              :class="!startDateValue && 'text-muted-foreground'"
+              @click="mobileOpenDatePicker = mobileOpenDatePicker === 'start' ? null : 'start'"
+            >
+              <CalendarIcon class="mr-2 h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <span class="truncate">
+                {{ startDateValue ? formatDateValueDisplay(startDateValue) : '请选择开始日期' }}
+              </span>
+            </Button>
+            <div
+              v-if="mobileOpenDatePicker === 'start'"
+              class="rounded-lg border border-border p-2 flex justify-center bg-subtle/60"
+            >
+              <CalendarComponent
+                :model-value="startDateValue"
+                mode="single"
+                v-bind="CHINESE_CALENDAR_LOCALE"
+                @update:model-value="(val) => { updateStartDate(val); mobileOpenDatePicker = null }"
+              />
+            </div>
+          </template>
         </div>
+
+        <!-- 结束日期 -->
         <div class="space-y-1.5">
-          <Label for="recurring-end">结束日期（留空永久）</Label>
-          <input
-            id="recurring-end"
-            v-model="form.endDateStr"
-            type="date"
-            class="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+          <Label>结束日期（可选）</Label>
+          <div class="flex items-center gap-1.5">
+            <Popover v-if="isDesktop" v-model:open="desktopEndPopoverOpen">
+              <PopoverTrigger as-child>
+                <Button
+                  type="button"
+                  variant="outline"
+                  class="flex-1 min-w-0 h-10 justify-start text-left font-normal tabular-nums cursor-pointer"
+                  :class="!endDateValue && 'text-muted-foreground'"
+                >
+                  <CalendarIcon class="mr-2 h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <span class="truncate">
+                    {{ endDateValue ? formatDateValueDisplay(endDateValue) : '长期有效（留空）' }}
+                  </span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent class="w-auto p-0" align="start">
+                <CalendarComponent
+                  :model-value="endDateValue"
+                  mode="single"
+                  :initial-focus="true"
+                  v-bind="CHINESE_CALENDAR_LOCALE"
+                  @update:model-value="(val) => { updateEndDate(val); desktopEndPopoverOpen = false }"
+                />
+              </PopoverContent>
+            </Popover>
+
+            <Button
+              v-else
+              type="button"
+              variant="outline"
+              class="flex-1 min-w-0 h-10 justify-start text-left font-normal tabular-nums"
+              :class="!endDateValue && 'text-muted-foreground'"
+              @click="mobileOpenDatePicker = mobileOpenDatePicker === 'end' ? null : 'end'"
+            >
+              <CalendarIcon class="mr-2 h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <span class="truncate">
+                {{ endDateValue ? formatDateValueDisplay(endDateValue) : '长期有效（留空）' }}
+              </span>
+            </Button>
+
+            <Button
+              v-if="endDateValue"
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="h-10 w-10 flex-shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+              title="清除结束日期（改为长期有效）"
+              aria-label="清除结束日期"
+              @click="clearEndDate"
+            >
+              <X class="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div
+            v-if="!isDesktop && mobileOpenDatePicker === 'end'"
+            class="rounded-lg border border-border p-2 flex justify-center bg-subtle/60"
+          >
+            <CalendarComponent
+              :model-value="endDateValue"
+              mode="single"
+              v-bind="CHINESE_CALENDAR_LOCALE"
+              @update:model-value="(val) => { updateEndDate(val); mobileOpenDatePicker = null }"
+            />
+          </div>
         </div>
       </div>
 
@@ -567,10 +790,10 @@ async function handleSubmit() {
     </div>
 
     <template #footer>
-      <Button variant="outline" class="h-10" :disabled="saving" @click="closeModal">
+      <Button variant="outline" class="h-10 flex-1 sm:flex-initial cursor-pointer" :disabled="saving" @click="closeModal">
         取消
       </Button>
-      <Button class="h-10" :disabled="saving" @click="handleSubmit">
+      <Button class="h-10 flex-1 sm:flex-initial cursor-pointer" :disabled="saving" @click="handleSubmit">
         <Repeat class="h-4 w-4 mr-1.5" />
         {{ saving ? '保存中...' : isEditing ? '保存修改' : '创建并生成' }}
       </Button>
