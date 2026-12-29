@@ -121,7 +121,7 @@ function handleRowClick() {
           <span class="sr-only">任务操作</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" class="w-40" @click.stop>
+      <DropdownMenuContent align="end" class="w-40">
         <DropdownMenuItem @click="emit('toggle-complete', props.task)" class="cursor-pointer">
           <LoaderCircle v-if="isFinished" class="mr-2 h-4 w-4" />
           <CircleCheckBig v-else class="mr-2 h-4 w-4 text-brand" />

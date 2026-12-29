@@ -46,6 +46,19 @@
           <div class="h-px bg-border-subtle my-2" />
         </li>
 
+        <li v-if="!props.collapsed" class="flex items-center justify-between px-3 pt-1 pb-0.5">
+          <span class="text-xs font-medium text-muted-foreground">计划分类</span>
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-subtle hover:text-foreground transition-colors cursor-pointer"
+            title="管理分类"
+            aria-label="管理分类"
+            @click="categoryManageOpen = true"
+          >
+            <SlidersHorizontal class="w-3.5 h-3.5" />
+          </button>
+        </li>
+
         <template v-if="categoriesLoading">
           <li class="flex items-center justify-center py-4">
             <Loader2 class="animate-spin h-4 w-4 text-brand" />
@@ -170,6 +183,8 @@
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+
+    <CategoryManageModal v-model:open="categoryManageOpen" />
   </div>
 </template>
 
@@ -189,6 +204,7 @@ import {
   Monitor,
   Sun,
   Moon,
+  SlidersHorizontal,
 } from 'lucide-vue-next'
 import {
   DropdownMenu,
@@ -204,6 +220,7 @@ import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme } from '@/composables/useTheme'
 import { getCategoryDotClass } from '@/constants/ui'
 import SidebarPomodoro from '@/components/custom/SidebarPomodoro.vue'
+import CategoryManageModal from '@/components/custom/CategoryManageModal.vue'
 
 interface Props {
   collapsed?: boolean
@@ -221,6 +238,7 @@ const { themeMode, themeModeLabel, cycleThemeMode } = useTheme()
 
 const userInfo = ref<User>({})
 const avatarFailed = ref(false)
+const categoryManageOpen = ref(false)
 
 const userInitial = computed(() => {
   return (userInfo.value.username || 'K').slice(0, 1).toUpperCase()

@@ -219,7 +219,7 @@
                         <span class="sr-only">计划操作</span>
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-36" @click.stop>
+                    <DropdownMenuContent align="end" class="w-36">
                       <DropdownMenuItem @click="plan.id && editPlan(plan.id)" class="cursor-pointer">
                         <Edit class="w-4 h-4 mr-2" />
                         编辑
@@ -627,7 +627,7 @@ const emit = defineEmits<{
 }>()
 
 const { isDesktop, isMobile } = useLayoutMode()
-const { categories, loadCategories } = useCategories()
+const { categories, categoriesVersion, loadCategories } = useCategories()
 
 const search = ref('')
 const mobileSearchOpen = ref(false)
@@ -765,6 +765,10 @@ watch(
   },
   { immediate: true },
 )
+
+watch(categoriesVersion, () => {
+  refreshPlanList()
+})
 
 watch(
   () => selectedTab.value,

@@ -713,6 +713,7 @@ import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
+import { useCategories } from '@/composables/useCategories'
 import {
   CHINESE_CALENDAR_LOCALE,
   getCategoryDotClass,
@@ -758,6 +759,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const { isDesktop } = useLayoutMode()
+const { categoriesVersion } = useCategories()
 
 const plan = ref<Plan | null>(null)
 const planLoading = ref(false)
@@ -1357,4 +1359,10 @@ watch(
   },
   { immediate: true },
 )
+
+watch(categoriesVersion, () => {
+  if (props.planId) {
+    fetchPlanData(props.planId)
+  }
+})
 </script>

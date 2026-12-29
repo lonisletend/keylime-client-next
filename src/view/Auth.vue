@@ -80,17 +80,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, Loader2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authenticate, setToken, setUserInfo, type AuthForm } from '@/api'
+import { useCategories } from '@/composables/useCategories'
 
 const route = useRoute()
 const router = useRouter()
+const { resetCategories } = useCategories()
 const currentYear = new Date().getFullYear()
+
+onMounted(() => {
+  resetCategories()
+})
 
 const loginForm = reactive<AuthForm>({
   username: '',
@@ -122,6 +128,8 @@ const handleLogin = async () => {
       if (user) {
         setUserInfo(user)
       }
+
+      resetCategories()
 
       const redirectTarget = route.query.redirect
       if (typeof redirectTarget === 'string' && redirectTarget.startsWith('/') && !redirectTarget.startsWith('/auth')) {

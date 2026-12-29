@@ -18,6 +18,7 @@ import {
   Laptop,
   AlertCircle,
   Info,
+  SlidersHorizontal,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { clearLocalInfo, logout, getUserInfo, type User } from '@/api'
@@ -26,6 +27,7 @@ import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useTheme, type ThemeMode } from '@/composables/useTheme'
 import { useWebPush, cleanupPushSubscriptionOnLogout } from '@/composables/useWebPush'
 import { getCategoryDotClass } from '@/constants/ui'
+import CategoryManageModal from '@/components/custom/CategoryManageModal.vue'
 
 const router = useRouter()
 const { categories, categoriesLoading, loadCategories, resetCategories } = useCategories()
@@ -43,6 +45,7 @@ const userInfo = ref<User>({})
 const avatarFailed = ref(false)
 const loggingOut = ref(false)
 const appVersion = __APP_VERSION__
+const categoryManageOpen = ref(false)
 
 const userInitial = computed(() => {
   return (userInfo.value.username || 'K').slice(0, 1).toUpperCase()
@@ -293,7 +296,18 @@ async function handleLogout() {
 
         <!-- 计划分类快捷入口 -->
         <div class="bg-card rounded-xl border border-border p-4 space-y-3 shadow-2xs">
-          <div class="text-sm font-medium text-muted-foreground">计划分类</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-muted-foreground">计划分类</div>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="h-7 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              @click="categoryManageOpen = true"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5 mr-1" />
+              管理
+            </Button>
+          </div>
           <div v-if="categoriesLoading" class="py-4 flex items-center justify-center text-sm text-muted-foreground">
             <Loader2 class="animate-spin h-4 w-4 text-brand mr-2" />
             加载分类中...
@@ -367,5 +381,7 @@ async function handleLogout() {
         </Button>
       </div>
     </div>
+
+    <CategoryManageModal v-model:open="categoryManageOpen" />
   </div>
 </template>

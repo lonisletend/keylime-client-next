@@ -19,6 +19,7 @@ export interface Category {
   id: number;
   name: string;
   description?: string;
+  planCount?: number;
   [key: string]: any;
 }
 
@@ -126,6 +127,7 @@ export function getUserInfo(): User {
 export function clearLocalInfo(): void {
   localStorage.removeItem('token');
   localStorage.removeItem('userInfo');
+  delete axios.defaults.headers.common['Authorization'];
 }
 
 axios.defaults.headers.common['Authorization'] = getToken();
@@ -202,6 +204,43 @@ export async function getCategoryList(): Promise<ApiResponse<Category[]> | undef
   }
 }
 
+export async function addCategory(name: string): Promise<ApiResponse<Category> | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/category/add`, { name });
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function updateCategory(id: number, name: string): Promise<ApiResponse | undefined> {
+  try {
+    const res = await axios.post(`${BASE_URL}/category/update`, { id, name });
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
+export async function deleteCategory(
+  id: number,
+  targetCatId?: number | null
+): Promise<ApiResponse | undefined> {
+  try {
+    const payload: { id: number; targetCatId?: number } = { id };
+    if (targetCatId !== undefined && targetCatId !== null) {
+      payload.targetCatId = targetCatId;
+    }
+    const res = await axios.post(`${BASE_URL}/category/delete`, payload);
+    return res.data;
+  } catch (error) {
+    checkError(error);
+    return undefined;
+  }
+}
+
 // Plan API
 export async function getPlanList(queryParam: QueryParam): Promise<ApiResponse<Plan[]> | undefined> {
   try {
@@ -245,7 +284,7 @@ export async function updatePlan(plan: Plan): Promise<ApiResponse<Plan> | undefi
 
 export async function deletePlan(id: number | string): Promise<ApiResponse | undefined> {
   try {
-    const res = await axios.delete(`${BASE_URL}/plan/${id}`);
+    const res = await axios.post(`${BASE_URL}/plan/delete`, { id: Number(id) });
     return res.data;
   } catch (error) {
     checkError(error);
