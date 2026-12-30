@@ -519,12 +519,14 @@ export interface RecurringTask {
   planId: number;
   title: string;
   content?: string;
-  repeatType: number; // 1-每天 2-工作日 3-每周 4-每月
+  repeatType: number; // 1-每天 2-工作日 3-每周 4-每月 5-每年
   repeatInterval?: number;
   repeatDays?: string;
+  calendarType?: number; // 0-公历 1-农历（每月/每年有效）
+  workdayMode?: number; // 0-仅周一至周五 1-中国法定工作日（含调休）
   scheduleTimeOfDay?: string;
   remindEnabled?: number; // 1-开启 0-关闭
-  generateCycle: number; // 1-按天 2-按周 3-按月
+  generateCycle: number; // 1-按天 2-按周 3-按月 4-按年
   timezone?: string;
   startDate?: number; // YYYYMMDD
   endDate?: number; // YYYYMMDD, 0=永久

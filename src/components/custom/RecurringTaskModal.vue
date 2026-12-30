@@ -27,6 +27,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { CHINESE_CALENDAR_LOCALE } from '@/constants/ui'
 import {
+  LUNAR_DAY_LABELS,
+  LUNAR_MONTH_LABELS,
+  formatMonthlyDayToken,
+  formatYearlyDateToken,
+  getSolarMonthMaxDays,
+} from '@/constants/recurring'
+import {
   addRecurringTask,
   updateRecurringTask,
   type RecurringTask,
@@ -54,6 +61,12 @@ const REPEAT_TYPE_OPTIONS = [
   { value: 2, label: '工作日' },
   { value: 3, label: '每周' },
   { value: 4, label: '每月' },
+  { value: 5, label: '每年' },
+]
+
+const CALENDAR_TYPE_OPTIONS = [
+  { value: 0, label: '公历' },
+  { value: 1, label: '农历' },
 ]
 
 const WEEKDAY_OPTIONS = [
@@ -66,12 +79,15 @@ const WEEKDAY_OPTIONS = [
   { value: 7, label: '日' },
 ]
 
-const ALL_MONTHLY_DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
+const SOLAR_MONTHLY_DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
+const LUNAR_MONTHLY_DAYS = Array.from({ length: 30 }, (_, i) => i + 1)
+const MONTH_NUMBERS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 const GENERATE_CYCLE_OPTIONS = [
   { value: 1, label: '按天' },
   { value: 2, label: '按周' },
   { value: 3, label: '按月' },
+  { value: 4, label: '按年' },
 ]
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'))
@@ -85,21 +101,45 @@ const endDateValue = ref<DateValue>()
 const desktopStartPopoverOpen = ref(false)
 const desktopEndPopoverOpen = ref(false)
 const mobileOpenDatePicker = ref<'start' | 'end' | null>(null)
+const userTouchedGenerateCycle = ref(false)
 
 const form = reactive({
   title: '',
   content: '',
   repeatType: 2,
   repeatInterval: 1,
+  calendarType: 0, // 0-公历 1-农历
+  workdayCnLegal: true, // true=1 中国法定工作日（含调休），false=0 仅周一至周五
   weeklyDays: [1, 2, 3, 4, 5] as number[],
   monthlyDays: [1] as number[],
   monthlyLastDay: false,
+  yearlyMonth: 1,
+  yearlyDay: '1', // '1'~'31' or 'L'
   scheduleTimeOfDay: '',
   remindEnabled: true,
   generateCycle: 2,
 })
 
 const isEditing = computed(() => Boolean(props.editingRule?.id))
+const isLunar = computed(() => form.calendarType === 1)
+
+const activeMonthlyDaysGrid = computed(() => (isLunar.value ? LUNAR_MONTHLY_DAYS : SOLAR_MONTHLY_DAYS))
+
+const yearlyDayOptions = computed(() => {
+  if (isLunar.value) {
+    const items = Array.from({ length: 30 }, (_, i) => ({
+      value: String(i + 1),
+      label: LUNAR_DAY_LABELS[i + 1],
+    }))
+    items.push({ value: 'L', label: '月末（廿九/三十）' })
+    return items
+  }
+  const maxDay = getSolarMonthMaxDays(form.yearlyMonth)
+  return Array.from({ length: maxDay }, (_, i) => ({
+    value: String(i + 1),
+    label: `${i + 1} 日`,
+  }))
+})
 
 const minuteOptions = computed(() => {
   if (scheduleMinute.value && !BASE_MINUTE_OPTIONS.includes(scheduleMinute.value)) {
@@ -214,19 +254,111 @@ function resetPickers() {
   mobileOpenDatePicker.value = null
 }
 
+function clampYearlyDay() {
+  if (isLunar.value) {
+    if (form.yearlyDay !== 'L') {
+      const num = Number(form.yearlyDay)
+      if (!Number.isInteger(num) || num < 1) {
+        form.yearlyDay = '1'
+      } else if (num > 30) {
+        form.yearlyDay = '30'
+      }
+    }
+  } else {
+    const maxDay = getSolarMonthMaxDays(form.yearlyMonth)
+    if (form.yearlyDay === 'L') {
+      form.yearlyDay = String(maxDay)
+    } else {
+      const num = Number(form.yearlyDay)
+      if (!Number.isInteger(num) || num < 1) {
+        form.yearlyDay = '1'
+      } else if (num > maxDay) {
+        form.yearlyDay = String(maxDay)
+      }
+    }
+  }
+}
+
+function handleRepeatTypeSelect(nextType: number) {
+  form.repeatType = nextType
+  if (nextType !== 4 && nextType !== 5) {
+    form.calendarType = 0
+  }
+  if (!isEditing.value && !userTouchedGenerateCycle.value) {
+    if (nextType === 5) {
+      form.generateCycle = 4
+    } else if (nextType === 4) {
+      form.generateCycle = 3
+    } else {
+      form.generateCycle = 2
+    }
+  }
+}
+
+function handleCalendarTypeSelect(nextCal: number) {
+  form.calendarType = nextCal
+  if (nextCal === 1 && form.repeatType === 4) {
+    const filtered = form.monthlyDays.filter((d) => d <= 30)
+    if (filtered.length === 0 && !form.monthlyLastDay) {
+      form.monthlyDays = [30]
+    } else {
+      form.monthlyDays = filtered
+    }
+  }
+  if (form.repeatType === 5) {
+    clampYearlyDay()
+  }
+}
+
+function handleYearlyMonthChange(val: unknown) {
+  const m = Number(val)
+  if (Number.isInteger(m) && m >= 1 && m <= 12) {
+    form.yearlyMonth = m
+    clampYearlyDay()
+  }
+}
+
+function handleYearlyDayChange(val: unknown) {
+  if (val === 'L') {
+    form.yearlyDay = 'L'
+    return
+  }
+  const d = Number(val)
+  if (Number.isInteger(d) && d >= 1) {
+    form.yearlyDay = String(d)
+    clampYearlyDay()
+  }
+}
+
+function handleGenerateCycleSelect(val: number) {
+  userTouchedGenerateCycle.value = true
+  form.generateCycle = val
+}
+
 function resetFromProps() {
   resetPickers()
+  userTouchedGenerateCycle.value = false
+  const today = todayDateValue()
   const rule = props.editingRule
   if (rule && rule.id) {
     form.title = rule.title || ''
     form.content = rule.content || ''
     form.repeatType = Number(rule.repeatType) || 2
     form.repeatInterval = Math.max(1, Number(rule.repeatInterval) || 1)
+    form.calendarType =
+      (form.repeatType === 4 || form.repeatType === 5) && Number(rule.calendarType) === 1 ? 1 : 0
+    form.workdayCnLegal = rule.workdayMode !== 0
     applyScheduleTimeFromString(rule.scheduleTimeOfDay)
     form.remindEnabled = rule.remindEnabled !== 0
     form.generateCycle = Number(rule.generateCycle) || 2
-    startDateValue.value = intToDateValue(rule.startDate) || todayDateValue()
+    startDateValue.value = intToDateValue(rule.startDate) || today
     endDateValue.value = intToDateValue(rule.endDate)
+
+    form.weeklyDays = [1, 2, 3, 4, 5]
+    form.monthlyDays = [1]
+    form.monthlyLastDay = false
+    form.yearlyMonth = today.month
+    form.yearlyDay = String(today.day)
 
     if (form.repeatType === 3) {
       const days = (rule.repeatDays || '')
@@ -234,37 +366,53 @@ function resetFromProps() {
         .map((v) => Number(v.trim()))
         .filter((v) => v >= 1 && v <= 7)
       form.weeklyDays = days.length > 0 ? Array.from(new Set(days)).sort((a, b) => a - b) : [1]
-      form.monthlyDays = [1]
-      form.monthlyLastDay = false
     } else if (form.repeatType === 4) {
+      const maxDay = form.calendarType === 1 ? 30 : 31
       const tokens = (rule.repeatDays || '').split(',').map((v) => v.trim().toUpperCase())
       form.monthlyLastDay = tokens.includes('L')
       const days = tokens
         .filter((t) => t !== 'L' && t !== '')
         .map((t) => Number(t))
-        .filter((v) => v >= 1 && v <= 31)
+        .filter((v) => v >= 1 && v <= maxDay)
       form.monthlyDays = Array.from(new Set(days)).sort((a, b) => a - b)
       if (form.monthlyDays.length === 0 && !form.monthlyLastDay) {
         form.monthlyDays = [1]
       }
-      form.weeklyDays = [1, 2, 3, 4, 5]
-    } else {
-      form.weeklyDays = [1, 2, 3, 4, 5]
-      form.monthlyDays = [1]
-      form.monthlyLastDay = false
+    } else if (form.repeatType === 5) {
+      const firstToken = (rule.repeatDays || '').split(',')[0]?.trim().toUpperCase() || ''
+      const md = firstToken.split('-')
+      if (md.length === 2) {
+        const m = Number(md[0])
+        if (Number.isInteger(m) && m >= 1 && m <= 12) {
+          form.yearlyMonth = m
+        }
+        if (md[1] === 'L') {
+          form.yearlyDay = 'L'
+        } else {
+          const d = Number(md[1])
+          if (Number.isInteger(d) && d >= 1) {
+            form.yearlyDay = String(d)
+          }
+        }
+      }
+      clampYearlyDay()
     }
   } else {
     form.title = ''
     form.content = ''
     form.repeatType = 2
     form.repeatInterval = 1
+    form.calendarType = 0
+    form.workdayCnLegal = true
     form.weeklyDays = [1, 2, 3, 4, 5]
     form.monthlyDays = [1]
     form.monthlyLastDay = false
+    form.yearlyMonth = today.month
+    form.yearlyDay = String(today.day)
     applyScheduleTimeFromString('09:00')
     form.remindEnabled = true
     form.generateCycle = 2
-    startDateValue.value = todayDateValue()
+    startDateValue.value = today
     endDateValue.value = undefined
   }
 }
@@ -307,9 +455,16 @@ function toggleMonthlyLastDay() {
 }
 
 const monthlySelectedSummary = computed(() => {
-  const parts = form.monthlyDays.map((d) => `${d}号`)
+  const parts = form.monthlyDays.map((d) => formatMonthlyDayToken(String(d), isLunar.value))
   if (form.monthlyLastDay) parts.push('月末')
   return parts.join('、')
+})
+
+const serializedYearlyToken = computed(() => {
+  const mm = String(form.yearlyMonth).padStart(2, '0')
+  if (form.yearlyDay === 'L') return `${mm}-L`
+  const dd = String(Number(form.yearlyDay) || 1).padStart(2, '0')
+  return `${mm}-${dd}`
 })
 
 const serializedRepeatDays = computed(() => {
@@ -321,6 +476,17 @@ const serializedRepeatDays = computed(() => {
     if (form.monthlyLastDay) parts.push('L')
     return parts.join(',')
   }
+  if (form.repeatType === 5) {
+    return serializedYearlyToken.value
+  }
+  return ''
+})
+
+const intervalUnitLabel = computed(() => {
+  if (form.repeatType === 1) return '天执行一次'
+  if (form.repeatType === 3) return '周'
+  if (form.repeatType === 4) return isLunar.value ? '个农历月' : '个月'
+  if (form.repeatType === 5) return isLunar.value ? '个农历年' : '年'
   return ''
 })
 
@@ -330,7 +496,9 @@ const previewText = computed(() => {
   if (form.repeatType === 1) {
     freqDesc = interval === 1 ? '每天' : `每 ${interval} 天`
   } else if (form.repeatType === 2) {
-    freqDesc = '每个工作日（周一至周五）'
+    freqDesc = form.workdayCnLegal
+      ? '每个中国法定工作日（跳过节假日，含调休补班）'
+      : '每个工作日（周一至周五）'
   } else if (form.repeatType === 3) {
     const labels = form.weeklyDays
       .map((d) => WEEKDAY_OPTIONS.find((opt) => opt.value === d)?.label || '')
@@ -339,7 +507,18 @@ const previewText = computed(() => {
       .join('、')
     freqDesc = interval === 1 ? `每${labels}` : `每 ${interval} 周的${labels}`
   } else if (form.repeatType === 4) {
-    freqDesc = interval === 1 ? `每月 ${monthlySelectedSummary.value}` : `每 ${interval} 个月的 ${monthlySelectedSummary.value}`
+    const calPrefix = isLunar.value ? '农历' : ''
+    freqDesc =
+      interval === 1
+        ? `${calPrefix}每月 ${monthlySelectedSummary.value}`
+        : `${calPrefix}每 ${interval} 个月的 ${monthlySelectedSummary.value}`
+  } else if (form.repeatType === 5) {
+    const calPrefix = isLunar.value ? '农历' : ''
+    const dateLabel = formatYearlyDateToken(serializedYearlyToken.value, isLunar.value)
+    freqDesc =
+      interval === 1
+        ? `${calPrefix}每年 ${dateLabel}`
+        : `${calPrefix}每 ${interval} 年的 ${dateLabel}`
   }
 
   const timeDesc = form.scheduleTimeOfDay
@@ -351,7 +530,9 @@ const previewText = computed(() => {
       ? '每天自动生成当日任务'
       : form.generateCycle === 3
         ? '每月自动生成本月任务'
-        : '每周自动生成本周任务'
+        : form.generateCycle === 4
+          ? '每年自动生成本年任务'
+          : '每周自动生成本周任务'
 
   return `${freqDesc}${form.scheduleTimeOfDay ? ' ' : '，'}${timeDesc}；${cycleDesc}。`
 })
@@ -395,6 +576,8 @@ async function handleSubmit() {
     repeatType: form.repeatType,
     repeatInterval: form.repeatType === 2 ? 1 : Math.min(365, Math.max(1, Number(form.repeatInterval) || 1)),
     repeatDays: serializedRepeatDays.value,
+    calendarType: form.repeatType === 4 || form.repeatType === 5 ? form.calendarType : 0,
+    workdayMode: form.repeatType === 2 ? (form.workdayCnLegal ? 1 : 0) : 0,
     scheduleTimeOfDay: form.scheduleTimeOfDay || '',
     remindEnabled: form.scheduleTimeOfDay && form.remindEnabled ? 1 : 0,
     generateCycle: form.generateCycle,
@@ -446,12 +629,12 @@ async function handleSubmit() {
           id="recurring-title"
           v-model="form.title"
           maxlength="128"
-          placeholder="例如：上班打卡"
+          :placeholder="form.repeatType === 5 ? '例如：妈妈生日 / 结婚纪念日' : '例如：上班打卡'"
           class="h-10"
           :disabled="saving"
         />
         <p class="text-[11px] text-muted-foreground">
-          生成的实例将自动附带日期后缀，如「{{ form.title.trim() || '上班打卡' }} ({{ formatDateValueDisplay(startDateValue) || formatDateValueDisplay(todayDateValue()) }})」
+          生成的实例将自动附带日期后缀，如「{{ form.title.trim() || (form.repeatType === 5 ? '妈妈生日' : '上班打卡') }} ({{ formatDateValueDisplay(startDateValue) || formatDateValueDisplay(todayDateValue()) }})」
         </p>
       </div>
 
@@ -471,7 +654,7 @@ async function handleSubmit() {
       <!-- 任务周期 -->
       <div class="space-y-2">
         <Label>任务周期</Label>
-        <div class="grid grid-cols-4 gap-1 rounded-lg bg-subtle p-1">
+        <div class="grid grid-cols-5 gap-1 rounded-lg bg-subtle p-1">
           <button
             v-for="opt in REPEAT_TYPE_OPTIONS"
             :key="opt.value"
@@ -482,23 +665,76 @@ async function handleSubmit() {
                 ? 'bg-background text-brand shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
             "
-            @click="form.repeatType = opt.value"
+            @click="handleRepeatTypeSelect(opt.value)"
           >
             {{ opt.label }}
           </button>
         </div>
 
-        <!-- 周期步长（每天/每周/每月） -->
-        <div v-if="form.repeatType !== 2" class="flex items-center gap-2 text-xs text-muted-foreground pt-0.5">
-          <span>每</span>
-          <NumberField v-model="form.repeatInterval" :min="1" :max="365" class="w-28">
-            <NumberFieldContent>
-              <NumberFieldDecrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
-              <NumberFieldInput class="h-9 text-center tabular-nums" />
-              <NumberFieldIncrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
-            </NumberFieldContent>
-          </NumberField>
-          <span>{{ form.repeatType === 1 ? '天执行一次' : form.repeatType === 3 ? '周' : '个月' }}</span>
+        <!-- 工作日：中国法定节假日调休开关 -->
+        <div
+          v-if="form.repeatType === 2"
+          class="flex items-center justify-between gap-3 rounded-lg border border-border bg-subtle/50 px-3 py-2.5"
+        >
+          <div class="space-y-0.5 min-w-0">
+            <div class="text-xs font-medium text-foreground">遵循中国法定节假日调休</div>
+            <p class="text-[11px] text-muted-foreground leading-snug">
+              {{
+                form.workdayCnLegal
+                  ? '自动跳过春节、国庆等法定节假日，并在调休补班周末生成任务'
+                  : '仅按周一至周五生成，忽略法定节假日与补班调休'
+              }}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="form.workdayCnLegal"
+            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+            :class="form.workdayCnLegal ? 'bg-primary' : 'bg-muted-foreground/30'"
+            @click="form.workdayCnLegal = !form.workdayCnLegal"
+          >
+            <span
+              class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+              :class="form.workdayCnLegal ? 'translate-x-4' : 'translate-x-0.5'"
+            />
+          </button>
+        </div>
+
+        <!-- 周期步长（每天/每周/每月/每年） + 历法切换（每月/每年） -->
+        <div v-if="form.repeatType !== 2" class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>每</span>
+            <NumberField v-model="form.repeatInterval" :min="1" :max="365" class="w-28">
+              <NumberFieldContent>
+                <NumberFieldDecrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
+                <NumberFieldInput class="h-9 text-center tabular-nums" />
+                <NumberFieldIncrement class="p-2 cursor-pointer text-muted-foreground hover:text-foreground" />
+              </NumberFieldContent>
+            </NumberField>
+            <span>{{ intervalUnitLabel }}</span>
+          </div>
+
+          <!-- 公历 / 农历 切换（仅每月 / 每年） -->
+          <div
+            v-if="form.repeatType === 4 || form.repeatType === 5"
+            class="inline-flex items-center rounded-lg bg-subtle p-0.5 border border-border-subtle"
+          >
+            <button
+              v-for="cal in CALENDAR_TYPE_OPTIONS"
+              :key="cal.value"
+              type="button"
+              class="h-7 px-3 rounded-md text-xs font-medium transition-all cursor-pointer"
+              :class="
+                form.calendarType === cal.value
+                  ? 'bg-background text-brand shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
+              @click="handleCalendarTypeSelect(cal.value)"
+            >
+              {{ cal.label }}
+            </button>
+          </div>
         </div>
 
         <!-- 每周多选 -->
@@ -519,11 +755,11 @@ async function handleSubmit() {
           </button>
         </div>
 
-        <!-- 每月日期网格（1~31 + 月末） -->
+        <!-- 每月日期网格（公历 1~31 / 农历 初一~三十 + 月末） -->
         <div v-if="form.repeatType === 4" class="rounded-lg border border-border bg-subtle/40 p-2 space-y-2">
-          <div class="grid grid-cols-7 gap-1">
+          <div class="grid gap-1" :class="isLunar ? 'grid-cols-6' : 'grid-cols-7'">
             <button
-              v-for="d in ALL_MONTHLY_DAYS"
+              v-for="d in activeMonthlyDaysGrid"
               :key="d"
               type="button"
               class="h-8 sm:h-9 rounded-md border text-xs font-medium tabular-nums transition-colors cursor-pointer"
@@ -534,7 +770,7 @@ async function handleSubmit() {
               "
               @click="toggleMonthlyDay(d)"
             >
-              {{ d }}
+              {{ isLunar ? LUNAR_DAY_LABELS[d] : d }}
             </button>
           </div>
           <div class="flex items-center justify-between gap-2 pt-1 border-t border-border-subtle">
@@ -548,12 +784,74 @@ async function handleSubmit() {
               "
               @click="toggleMonthlyLastDay"
             >
-              月末（最后一天）
+              {{ isLunar ? '月末（廿九/三十）' : '月末（最后一天）' }}
             </button>
             <span v-if="monthlySelectedSummary" class="text-[11px] text-muted-foreground truncate tabular-nums">
               已选：{{ monthlySelectedSummary }}
             </span>
           </div>
+        </div>
+
+        <!-- 每年日期选择（公历月日 / 农历月日） -->
+        <div v-if="form.repeatType === 5" class="rounded-lg border border-border bg-subtle/40 p-3 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <Select
+              :key="`yearly-month-${form.calendarType}`"
+              :model-value="String(form.yearlyMonth)"
+              @update:model-value="handleYearlyMonthChange"
+            >
+              <SelectTrigger class="w-full h-10 cursor-pointer">
+                <span class="truncate">
+                  {{ isLunar ? LUNAR_MONTH_LABELS[form.yearlyMonth] : `${form.yearlyMonth} 月` }}
+                </span>
+              </SelectTrigger>
+              <SelectContent class="max-h-[220px] overflow-y-auto">
+                <SelectItem
+                  v-for="m in MONTH_NUMBERS"
+                  :key="m"
+                  :value="String(m)"
+                >
+                  {{ isLunar ? LUNAR_MONTH_LABELS[m] : `${m} 月` }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              :key="`yearly-day-${form.calendarType}`"
+              :model-value="form.yearlyDay"
+              @update:model-value="handleYearlyDayChange"
+            >
+              <SelectTrigger class="w-full h-10 cursor-pointer tabular-nums">
+                <span class="truncate">
+                  {{
+                    form.yearlyDay === 'L'
+                      ? '月末（廿九/三十）'
+                      : isLunar
+                        ? LUNAR_DAY_LABELS[Number(form.yearlyDay)] || `${form.yearlyDay}日`
+                        : `${form.yearlyDay} 日`
+                  }}
+                </span>
+              </SelectTrigger>
+              <SelectContent class="max-h-[220px] overflow-y-auto">
+                <SelectItem
+                  v-for="opt in yearlyDayOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <p v-if="isLunar" class="text-[11px] text-muted-foreground leading-snug">
+            按农历自动换算为对应公历日期；遇小月（29天）时「三十」将在廿九触发，闰月年仅在正历月触发一次。
+          </p>
+          <p
+            v-else-if="form.yearlyMonth === 2 && form.yearlyDay === '29'"
+            class="text-[11px] text-muted-foreground leading-snug"
+          >
+            公历 2 月 29 日在非闰年将自动于 2 月 28 日触发。
+          </p>
         </div>
       </div>
 
@@ -634,9 +932,11 @@ async function handleSubmit() {
       <div class="space-y-1.5">
         <Label>
           创建周期
-          <span class="text-xs font-normal text-muted-foreground">（推荐按周预生成）</span>
+          <span class="text-xs font-normal text-muted-foreground">
+            {{ form.repeatType === 5 ? '（年度提醒推荐按月或按年预生成）' : '（推荐按周预生成）' }}
+          </span>
         </Label>
-        <div class="grid grid-cols-3 gap-1 rounded-lg bg-subtle p-1">
+        <div class="grid grid-cols-4 gap-1 rounded-lg bg-subtle p-1">
           <button
             v-for="opt in GENERATE_CYCLE_OPTIONS"
             :key="opt.value"
@@ -647,7 +947,7 @@ async function handleSubmit() {
                 ? 'bg-background text-brand shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
             "
-            @click="form.generateCycle = opt.value"
+            @click="handleGenerateCycleSelect(opt.value)"
           >
             {{ opt.label }}
           </button>

@@ -720,6 +720,7 @@ import {
   getPlanStatusMeta,
   getPriorityMeta,
 } from '@/constants/ui'
+import { formatRecurringSummary } from '@/constants/recurring'
 import { formatDate } from '@/utils/index'
 import {
   type Task,
@@ -951,42 +952,6 @@ async function fetchRecurringRules(planId: number) {
     console.error('获取循环规则失败:', error)
     recurringRules.value = []
   }
-}
-
-const WEEKDAY_LABELS = ['', '一', '二', '三', '四', '五', '六', '日']
-
-function formatRecurringSummary(rule: RecurringTask): string {
-  const interval = Math.max(1, Number(rule.repeatInterval) || 1)
-  let repeatDesc = ''
-  if (rule.repeatType === 1) {
-    repeatDesc = interval === 1 ? '每天' : `每${interval}天`
-  } else if (rule.repeatType === 2) {
-    repeatDesc = '工作日'
-  } else if (rule.repeatType === 3) {
-    const days = (rule.repeatDays || '')
-      .split(',')
-      .map((d) => WEEKDAY_LABELS[Number(d.trim())] || '')
-      .filter(Boolean)
-      .map((d) => `周${d}`)
-      .join('、')
-    repeatDesc = interval === 1 ? `每${days}` : `每${interval}周(${days})`
-  } else if (rule.repeatType === 4) {
-    const parts = (rule.repeatDays || '')
-      .split(',')
-      .map((t) => t.trim().toUpperCase())
-      .filter(Boolean)
-      .map((t) => (t === 'L' ? '月末' : `${t}号`))
-      .join('、')
-    repeatDesc = interval === 1 ? `每月${parts}` : `每${interval}月(${parts})`
-  }
-
-  const cycleDesc =
-    rule.generateCycle === 1 ? '按天生成' : rule.generateCycle === 3 ? '按月生成' : '按周生成'
-
-  const pieces = [repeatDesc]
-  if (rule.scheduleTimeOfDay) pieces.push(rule.scheduleTimeOfDay)
-  pieces.push(cycleDesc)
-  return pieces.filter(Boolean).join(' · ')
 }
 
 function openCreateRecurringRule() {
