@@ -190,7 +190,7 @@
                     role="button"
                     tabindex="0"
                     :class="[
-                      'p-3.5 sm:p-4 rounded-xl border cursor-pointer transition-all duration-150 w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'group p-3.5 sm:p-4 rounded-xl border cursor-pointer transition-all duration-150 w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       selectedTaskId === task.id && !isMobile
                         ? 'bg-subtle border-slate-300 dark:border-slate-600 shadow-2xs'
                         : 'bg-card border-border hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs active:bg-subtle/60',
@@ -210,7 +210,18 @@
                             <span :class="['w-2 h-2 rounded-full', getCategoryDotClass(task.categoryId)]" />
                             <span>{{ task.categoryName }}</span>
                           </span>
-                          <span class="truncate">{{ task.planTitle }}</span>
+                          <button
+                            v-if="task.planId && task.planTitle"
+                            type="button"
+                            class="inline-flex items-center gap-0.5 min-w-0 truncate text-muted-foreground hover:text-brand hover:underline underline-offset-2 transition-colors cursor-pointer"
+                            :title="`查看计划：${task.planTitle}`"
+                            @click.stop="goToPlanDetail(task.planId)"
+                            @keydown.enter.stop="goToPlanDetail(task.planId)"
+                          >
+                            <span class="truncate">{{ task.planTitle }}</span>
+                            <ArrowUpRight class="w-3 h-3 flex-shrink-0 opacity-60" />
+                          </button>
+                          <span v-else-if="task.planTitle" class="truncate">{{ task.planTitle }}</span>
                           <span
                             v-if="task.recurringId"
                             class="inline-flex items-center gap-0.5 flex-shrink-0 text-muted-foreground"
@@ -221,9 +232,27 @@
                         </div>
                       </div>
 
-                      <StatusBadge :tone="getTaskStatusMeta(task.status).tone" class="mt-0.5">
-                        {{ task.statusName || getTaskStatusMeta(task.status).label }}
-                      </StatusBadge>
+                      <div class="flex items-center gap-1 flex-shrink-0 mt-0.5">
+                        <button
+                          v-if="!isTaskCompleted(task)"
+                          type="button"
+                          title="重新安排时间"
+                          aria-label="重新安排时间"
+                          class="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-subtle transition-all cursor-pointer flex-shrink-0"
+                          :class="
+                            isDesktop
+                              ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
+                              : 'active:text-foreground active:bg-subtle'
+                          "
+                          @click.stop="openRescheduleModal(task)"
+                          @keydown.enter.stop="openRescheduleModal(task)"
+                        >
+                          <CalendarClock class="w-3.5 h-3.5" />
+                        </button>
+                        <StatusBadge :tone="getTaskStatusMeta(task.status).tone">
+                          {{ task.statusName || getTaskStatusMeta(task.status).label }}
+                        </StatusBadge>
+                      </div>
                     </div>
                   </div>
                 </SwipeActionCard>
@@ -252,12 +281,21 @@
         </Button>
       </div>
     </AdaptiveModal>
+
+    <!-- 重新安排时间弹窗 -->
+    <TaskScheduleModal
+      :task="reschedulingTask"
+      title-prefix="重新安排"
+      @close="reschedulingTask = null"
+      @scheduled="handleTaskRescheduled"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { CalendarIcon, ChevronLeft, ChevronRight, RefreshCw, Repeat } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { ArrowUpRight, CalendarClock, CalendarIcon, ChevronLeft, ChevronRight, RefreshCw, Repeat } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -269,6 +307,7 @@ import AdaptiveModal from '@/components/custom/AdaptiveModal.vue'
 import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import SwipeActionCard from '@/components/custom/SwipeActionCard.vue'
+import TaskScheduleModal from '@/components/custom/TaskScheduleModal.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { CHINESE_CALENDAR_LOCALE, getCategoryDotClass, getTaskStatusMeta } from '@/constants/ui'
 import { formatTimeShort } from '@/utils/index'
@@ -297,6 +336,7 @@ const emit = defineEmits<{
   'task-status-change': [payload: { taskId: number; status: number }]
 }>()
 
+const router = useRouter()
 const { isDesktop, isMobile } = useLayoutMode()
 
 function getDayStartSeconds(date: Date): number {
@@ -319,6 +359,7 @@ const scheduleTaskInfoList = ref<ScheduleGroup[]>([])
 const selectedTaskId = ref<number | null>(null)
 const openSwipeTaskId = ref<number | null>(null)
 const completingTaskIds = ref<Set<number>>(new Set())
+const reschedulingTask = ref<Task | null>(null)
 
 const isTaskCompleted = (task: Task): boolean => {
   const status = Number(task.status)
@@ -561,6 +602,23 @@ const handleCardTap = (taskId: number) => {
     openSwipeTaskId.value = null
   }
   handleTaskClick(taskId)
+}
+
+const goToPlanDetail = (planId: number) => {
+  openSwipeTaskId.value = null
+  router.push({
+    name: 'PlanMode',
+    params: { planId: String(planId) },
+  })
+}
+
+const openRescheduleModal = (task: Task) => {
+  openSwipeTaskId.value = null
+  reschedulingTask.value = task
+}
+
+const handleTaskRescheduled = async () => {
+  await fetchTaskData()
 }
 
 const handleSwipeToggleStatus = async (task: Task) => {

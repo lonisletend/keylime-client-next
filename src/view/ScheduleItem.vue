@@ -115,7 +115,17 @@
         <StatusBadge :tone="getTaskStatusMeta(scheduleItem.status).tone" size="sm">
           {{ scheduleItem.statusName || getTaskStatusMeta(scheduleItem.status).label }}
         </StatusBadge>
-        <span v-if="scheduleItem.planTitle" class="truncate max-w-[200px]">
+        <button
+          v-if="scheduleItem.planId && scheduleItem.planTitle"
+          type="button"
+          class="inline-flex items-center gap-0.5 truncate max-w-[200px] hover:text-brand hover:underline underline-offset-2 transition-colors cursor-pointer"
+          :title="`查看计划：${scheduleItem.planTitle}`"
+          @click="goToPlanDetail"
+        >
+          <span class="truncate">计划：{{ scheduleItem.planTitle }}</span>
+          <ArrowUpRight class="w-3 h-3 flex-shrink-0 opacity-60" />
+        </button>
+        <span v-else-if="scheduleItem.planTitle" class="truncate max-w-[200px]">
           计划：{{ scheduleItem.planTitle }}
         </span>
         <span>创建：{{ formatDateTime(scheduleItem.ct) }}</span>
@@ -166,7 +176,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue'
-import { Check, ChevronLeft, Loader2, Save } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { ArrowUpRight, Check, ChevronLeft, Loader2, Save } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import Editor from '@/components/custom/Editor.vue'
 import StateView from '@/components/custom/StateView.vue'
@@ -190,6 +201,7 @@ const emit = defineEmits<{
   back: []
 }>()
 
+const router = useRouter()
 const loading = ref(false)
 const error = ref<string | null>(null)
 const isUnmounted = ref(false)
@@ -288,6 +300,15 @@ const manualSave = async () => {
 const handleBack = async () => {
   await flushPendingSave()
   emit('back')
+}
+
+const goToPlanDetail = async () => {
+  if (!scheduleItem.value.planId) return
+  await flushPendingSave()
+  router.push({
+    name: 'PlanMode',
+    params: { planId: String(scheduleItem.value.planId) },
+  })
 }
 
 watch(
@@ -417,7 +438,6 @@ const markAsCompleted = async () => {
         scheduleItem.value.status = 5
         scheduleItem.value.statusName = '已完成'
         scheduleItem.value.complTime = Date.now()
-        toast.success('任务已完成')
         emit('taskCompleted', scheduleItem.value.id)
       } else {
         toast.error('完成任务失败: ' + (response?.message || '未知错误'))

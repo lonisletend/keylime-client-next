@@ -431,72 +431,12 @@
     </AdaptiveModal>
 
     <!-- 安排日程弹窗 -->
-    <AdaptiveModal
-      :open="Boolean(schedulingTask)"
-      :title="schedulingTask ? `安排日程：${schedulingTask.title}` : '安排日程'"
-      max-width-class="sm:max-w-sm"
-      @update:open="(open) => { if (!open) cancelScheduleTask() }"
-    >
-      <div class="space-y-4 py-1">
-        <!-- 快捷日期 -->
-        <div class="space-y-2">
-          <Label>快捷选择</Label>
-          <div class="grid grid-cols-4 gap-2">
-            <Button type="button" variant="outline" size="sm" class="h-9 text-xs" @click="selectQuickDate(0)">
-              今天
-            </Button>
-            <Button type="button" variant="outline" size="sm" class="h-9 text-xs" @click="selectQuickDate(1)">
-              明天
-            </Button>
-            <Button type="button" variant="outline" size="sm" class="h-9 text-xs" @click="selectQuickDate(7)">
-              下周
-            </Button>
-            <Button type="button" variant="outline" size="sm" class="h-9 text-xs" @click="selectQuickDate(30)">
-              下月
-            </Button>
-          </div>
-        </div>
-
-        <!-- 日期显示与内联日历 -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <Label>选择日期</Label>
-            <span class="text-xs text-muted-foreground tabular-nums">
-              {{ scheduleDate ? formatScheduleDate(scheduleDate) : '未选择' }}
-            </span>
-          </div>
-          <div class="rounded-lg border border-border p-2 flex justify-center bg-subtle/50">
-            <Calendar v-model="scheduleDate" v-bind="CHINESE_CALENDAR_LOCALE" />
-          </div>
-        </div>
-
-        <!-- 时间选择 -->
-        <div class="space-y-2">
-          <Label>选择时间</Label>
-          <Select v-model="scheduleTime">
-            <SelectTrigger class="w-full h-10">
-              <SelectValue placeholder="选择时间..." />
-            </SelectTrigger>
-            <SelectContent class="max-h-[220px] overflow-y-auto">
-              <SelectItem v-for="time in timeOptions" :key="time" :value="time">
-                {{ time }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <template #footer>
-        <Button variant="outline" class="h-10" @click="cancelScheduleTask">取消</Button>
-        <Button
-          class="h-10"
-          :disabled="!scheduleDate || !scheduleTime || submittingSchedule"
-          @click="submitSchedule"
-        >
-          {{ submittingSchedule ? '提交中...' : '确认安排' }}
-        </Button>
-      </template>
-    </AdaptiveModal>
+    <TaskScheduleModal
+      :task="schedulingTask"
+      :title-prefix="schedulingTask?.scheduleTime ? '重新安排' : '安排日程'"
+      @close="schedulingTask = null"
+      @scheduled="handleTaskScheduled"
+    />
 
     <!-- 转移任务到其他计划弹窗 -->
     <AdaptiveModal
@@ -668,16 +608,7 @@ import { useRouter } from 'vue-router'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { CalendarDate } from '@internationalized/date'
 import {
   ChevronLeft,
   ChevronDown,
@@ -712,10 +643,10 @@ import RecurringTaskModal from '@/components/custom/RecurringTaskModal.vue'
 import StateView from '@/components/custom/StateView.vue'
 import StatusBadge from '@/components/custom/StatusBadge.vue'
 import TaskRow from '@/components/custom/TaskRow.vue'
+import TaskScheduleModal from '@/components/custom/TaskScheduleModal.vue'
 import { useLayoutMode } from '@/composables/useLayoutMode'
 import { useCategories } from '@/composables/useCategories'
 import {
-  CHINESE_CALENDAR_LOCALE,
   getCategoryDotClass,
   getPlanStatusMeta,
   getPriorityMeta,
@@ -732,7 +663,6 @@ import {
   getTaskList,
   addTask,
   updateTask,
-  scheduleTask,
   completeTask,
   cancelTask,
   deleteTask,
@@ -791,9 +721,6 @@ const editTaskTitle = ref('')
 const updatingTask = ref(false)
 
 const schedulingTask = ref<Task | null>(null)
-const scheduleDate = ref<CalendarDate>()
-const scheduleTime = ref('')
-const submittingSchedule = ref(false)
 
 const deleteTaskTarget = ref<Task | null>(null)
 const deletingTask = ref(false)
@@ -835,63 +762,12 @@ const filteredTransferPlans = computed(() => {
     })
 })
 
-const timeOptions = computed(() => {
-  const options: string[] = []
-  for (let hour = 0; hour < 24; hour++) {
-    for (let minute = 0; minute < 60; minute += 30) {
-      options.push(`${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`)
-    }
-  }
-  return options
-})
-
-const formatScheduleDate = (date: CalendarDate): string => {
-  const jsDate = new Date(date.year, date.month - 1, date.day)
-  const dateStr = jsDate.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-  const weekStr = jsDate.toLocaleDateString('zh-CN', { weekday: 'short' })
-  return `${dateStr} ${weekStr}`
-}
-
-const selectQuickDate = (daysOffset: number) => {
-  const targetDate = new Date()
-  targetDate.setDate(targetDate.getDate() + daysOffset)
-  scheduleDate.value = new CalendarDate(
-    targetDate.getFullYear(),
-    targetDate.getMonth() + 1,
-    targetDate.getDate(),
-  )
-}
-
 function focusNewTaskInput() {
   setTimeout(() => {
     const el = newTaskInput.value?.$el as HTMLElement | undefined
     const inputElement = el?.querySelector('input') || (el instanceof HTMLInputElement ? el : null)
     inputElement?.focus()
   }, 80)
-}
-
-const getNextAvailableTime = (): string => {
-  const now = new Date()
-  let nextHour = now.getHours()
-  let nextMinute: number
-  if (now.getMinutes() <= 0) {
-    nextMinute = 0
-  } else if (now.getMinutes() <= 30) {
-    nextMinute = 30
-  } else {
-    nextMinute = 0
-    nextHour = (nextHour + 1) % 24
-  }
-  return `${nextHour.toString().padStart(2, '0')}:${nextMinute.toString().padStart(2, '0')}`
-}
-
-const getTodayDate = (): CalendarDate => {
-  const now = new Date()
-  return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
 async function fetchPlanData(planId: number) {
@@ -1145,66 +1021,11 @@ function cancelEditTask() {
 
 function startScheduleTask(task: Task) {
   schedulingTask.value = task
-  if (task.scheduleTime) {
-    const existing = new Date(task.scheduleTime * 1000)
-    scheduleDate.value = new CalendarDate(
-      existing.getFullYear(),
-      existing.getMonth() + 1,
-      existing.getDate(),
-    )
-    scheduleTime.value = `${existing.getHours().toString().padStart(2, '0')}:${existing.getMinutes().toString().padStart(2, '0')}`
-  } else {
-    scheduleDate.value = getTodayDate()
-    scheduleTime.value = getNextAvailableTime()
-  }
 }
 
-function cancelScheduleTask() {
-  schedulingTask.value = null
-  scheduleDate.value = undefined
-  scheduleTime.value = ''
-}
-
-async function submitSchedule() {
-  if (!schedulingTask.value?.id || !scheduleDate.value || !scheduleTime.value) {
-    toast.error('请选择日期和时间')
-    return
-  }
-
-  try {
-    submittingSchedule.value = true
-    const [hourStr, minuteStr] = scheduleTime.value.split(':')
-    const jsDate = new Date(
-      scheduleDate.value.year,
-      scheduleDate.value.month - 1,
-      scheduleDate.value.day,
-      parseInt(hourStr, 10),
-      parseInt(minuteStr, 10),
-      0,
-      0,
-    )
-    const scheduleTimeStamp = Math.floor(jsDate.getTime() / 1000)
-
-    const response = await scheduleTask({
-      id: schedulingTask.value.id,
-      title: schedulingTask.value.title,
-      scheduleTime: scheduleTimeStamp,
-    })
-
-    if (response && response.code === 0) {
-      toast.success('任务日程安排成功')
-      cancelScheduleTask()
-      if (props.planId) {
-        await fetchTaskData(props.planId)
-      }
-    } else {
-      toast.error('安排任务日程失败: ' + (response?.message || '未知错误'))
-    }
-  } catch (error) {
-    console.error('安排任务日程出错:', error)
-    toast.error('安排任务日程出错')
-  } finally {
-    submittingSchedule.value = false
+async function handleTaskScheduled() {
+  if (props.planId) {
+    await fetchTaskData(props.planId)
   }
 }
 

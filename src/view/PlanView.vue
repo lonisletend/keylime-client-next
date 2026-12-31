@@ -689,6 +689,8 @@ const planForm = reactive({
 const startDate = ref<DateValue>()
 const endDate = ref<DateValue>()
 
+let attemptedAllTabFallbackForPlanId: number | null = null
+
 function applySelectionAfterLoad() {
   if (!props.autoSelectFirst) {
     selectedPlanId.value = props.initialPlanId
@@ -696,6 +698,11 @@ function applySelectionAfterLoad() {
   }
 
   if (plans.value.length === 0) {
+    if (props.initialPlanId && selectedTab.value !== 'all' && attemptedAllTabFallbackForPlanId !== props.initialPlanId) {
+      attemptedAllTabFallbackForPlanId = props.initialPlanId
+      selectedTab.value = 'all'
+      return
+    }
     if (selectedPlanId.value !== null) {
       selectedPlanId.value = null
       emit('selectChange', null)
@@ -706,7 +713,13 @@ function applySelectionAfterLoad() {
   if (props.initialPlanId) {
     const targetPlan = plans.value.find((plan) => plan.id === props.initialPlanId)
     if (targetPlan && targetPlan.id) {
+      attemptedAllTabFallbackForPlanId = null
       selectPlan(targetPlan.id)
+      return
+    }
+    if (selectedPlanId.value === null && selectedTab.value !== 'all' && attemptedAllTabFallbackForPlanId !== props.initialPlanId) {
+      attemptedAllTabFallbackForPlanId = props.initialPlanId
+      selectedTab.value = 'all'
       return
     }
   }
